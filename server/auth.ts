@@ -1,26 +1,27 @@
 import crypto from "node:crypto";
 import express, { NextFunction, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
+import { OAuth2Client } from "google-auth-library";
+import { getOwner, setOwner } from "./store.js";
 
 /**
- * Two-factor login for the deployed demo, using Vonage Verify v2.
+ * Sign in with Google, and per-person visits.
  *
- *  1. Something you know: the demo access code (shared with reviewers in the submission).
- *  2. Something you have:  a one-time code sent by SMS to the reviewer's phone (Vonage Verify v2).
+ *  - The browser gets a Google ID token from Google Identity Services ("Sign in with Google").
+ *  - The server verifies it (signature, audience = our client id, issuer, expiry, verified email)
+ *    and issues its own signed, httpOnly session cookie (12 h).
+ *  - Every visit belongs to the person who created it. Nobody else can open it, even with the link.
+ *  - Optional allowlist: ALLOWED_EMAILS="anna@x.com,@reonic.de" (emails or @domains).
  *
- * After both, the browser gets a signed, httpOnly session cookie (12 h). Customer photos,
- * transcripts and the paid AI endpoints are only reachable with that cookie.
- *
- * Auth is enabled when ACCESS_CODE is set. Locally (no ACCESS_CODE) the app stays open for development.
+ * Login is enabled when GOOGLE_CLIENT_ID is set. Locally without it, the app stays open for development.
  */
 
-const VONAGE = "https://api.nexmo.com/v2/verify";
 const COOKIE = "cr_session";
 const TTL_MS = 12 * 60 * 60 * 1000;
 
-const accessCode = () => process.env.ACCESS_CODE ?? "";
-export const authEnabled = () => !!accessCode();
-const smsEnabled = () => !!(process.env.VONAGE_API_KEY && process.env.VONAGE_API_SECRET);
+const clientId = () => process.env.GOOGLE_CLIENT_ID ?? "";
+export const authEnabled = () => !!clientId();
+let google: OAuth2Client | null = null;
 
 const secret = (() => {
   let cached: Buffer | null = null;
@@ -34,36 +35,26 @@ const secret = (() => {
   };
 })();
 
-/* ---------- small helpers ---------- */
+/* ---------- session cookie ---------- */
 
-const safeEqual = (a: string, b: string) => {
-  const x = crypto.createHash("sha256").update(a).digest();
-  const y = crypto.createHash("sha256").update(b).digest();
-  return crypto.timingSafeEqual(x, y);
-};
-
-/** E.164 without "+", e.g. 4915112345678. Rejects anything that does not look like a phone number. */
-const normalisePhone = (raw: unknown): string | null => {
-  const digits = String(raw ?? "").replace(/[\s()./-]/g, "").replace(/^\+/, "").replace(/^00/, "");
-  return /^[1-9]\d{7,14}$/.test(digits) ? digits : null;
-};
-const maskPhone = (p: string) => `+${p.slice(0, 2)} ••• ${p.slice(-3)}`;
+type Session = { email: string; name: string; exp: number };
 
 const sign = (payload: string) => crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
+const safeEqual = (a: string, b: string) =>
+  crypto.timingSafeEqual(crypto.createHash("sha256").update(a).digest(), crypto.createHash("sha256").update(b).digest());
 
-function issueSession(res: Response, phone: string) {
-  const exp = Date.now() + TTL_MS;
-  const body = Buffer.from(JSON.stringify({ p: maskPhone(phone), exp })).toString("base64url");
+function issueSession(res: Response, s: Omit<Session, "exp">) {
+  const body = Buffer.from(JSON.stringify({ ...s, exp: Date.now() + TTL_MS })).toString("base64url");
   res.cookie(COOKIE, `${body}.${sign(body)}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    sameSite: "lax",
     maxAge: TTL_MS,
     path: "/",
   });
 }
 
-function readSession(req: Request): { p: string; exp: number } | null {
+function readSession(req: Request): Session | null {
   const raw = (req.headers.cookie ?? "")
     .split(";")
     .map((c) => c.trim())
@@ -73,79 +64,54 @@ function readSession(req: Request): { p: string; exp: number } | null {
   const [body, sig] = raw.split(".");
   if (!body || !sig || !safeEqual(sig, sign(body))) return null;
   try {
-    const s = JSON.parse(Buffer.from(body, "base64url").toString());
-    return typeof s.exp === "number" && s.exp > Date.now() ? s : null;
+    const s = JSON.parse(Buffer.from(body, "base64url").toString()) as Session;
+    return typeof s.exp === "number" && s.exp > Date.now() && typeof s.email === "string" ? s : null;
   } catch {
     return null;
   }
 }
 
-async function vonage(path: string, body: unknown) {
-  const auth = Buffer.from(`${process.env.VONAGE_API_KEY}:${process.env.VONAGE_API_SECRET}`).toString("base64");
-  const res = await fetch(`${VONAGE}${path}`, {
-    method: "POST",
-    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15_000),
-  });
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return { status: res.status, data };
+/** The signed-in person's email ("" when login is disabled, e.g. local development). */
+export const userOf = (req: Request): string => (authEnabled() ? readSession(req)?.email ?? "" : "");
+
+function allowed(email: string): boolean {
+  const list = (process.env.ALLOWED_EMAILS ?? "")
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
+  if (!list.length) return true;
+  const e = email.toLowerCase();
+  return list.some((x) => (x.startsWith("@") ? e.endsWith(x) : e === x));
 }
 
 /* ---------- routes ---------- */
 
-// Pending verifications: request_id -> phone. Short-lived, in memory (single demo instance).
-const pending = new Map<string, { phone: string; at: number }>();
-const sweep = () => {
-  for (const [k, v] of pending) if (Date.now() - v.at > 10 * 60_000) pending.delete(k);
-};
-
 export const authRouter = express.Router();
-const strict = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false });
+const strict = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false });
 
 authRouter.get("/api/auth/me", (req, res) => {
   if (!authEnabled()) return res.json({ authenticated: true, required: false });
   const s = readSession(req);
-  res.json({ authenticated: !!s, required: true, sms: smsEnabled(), phone: s?.p });
+  res.json({ authenticated: !!s, required: true, clientId: clientId(), email: s?.email, name: s?.name });
 });
 
-/** Step 1: access code + phone number → Vonage sends an SMS code. */
-authRouter.post("/api/auth/start", strict, express.json({ limit: "2kb" }), async (req, res) => {
-  if (!authEnabled()) return res.json({ ok: true, skipped: true });
-  const { code, phone } = req.body ?? {};
-  if (typeof code !== "string" || !safeEqual(code.trim(), accessCode())) return res.status(401).json({ error: "Wrong access code." });
-  const to = normalisePhone(phone);
-  if (!to) return res.status(400).json({ error: "Enter your mobile number with country code, e.g. +49 151 1234567." });
-  if (!smsEnabled()) return res.status(503).json({ error: "SMS verification is not configured on this server." });
-
-  const r = await vonage("", { brand: "ClearRoof", code_length: 6, channel_timeout: 300, workflow: [{ channel: "sms", to }] });
-  if (r.status !== 202 || typeof r.data.request_id !== "string") {
-    console.warn("Vonage verify start failed", r.status, r.data.title ?? r.data.type);
-    return res.status(502).json({ error: r.status === 409 ? "A code was already sent to this number. Please wait a moment." : "Could not send the SMS. Check the number and try again." });
-  }
-  sweep();
-  pending.set(r.data.request_id, { phone: to, at: Date.now() });
-  res.json({ requestId: r.data.request_id, to: maskPhone(to) });
-});
-
-/** Step 2: the code from the SMS → session cookie. */
-authRouter.post("/api/auth/verify", strict, express.json({ limit: "2kb" }), async (req, res) => {
+/** Google ID token (from the Sign in with Google button) → session. */
+authRouter.post("/api/auth/google", strict, express.json({ limit: "8kb" }), async (req, res) => {
   if (!authEnabled()) return res.json({ ok: true });
-  const { requestId, code } = req.body ?? {};
-  const p = typeof requestId === "string" && /^[0-9a-f-]{36}$/i.test(requestId) ? pending.get(requestId) : undefined;
-  if (!p) return res.status(400).json({ error: "This code request expired. Start again." });
-  if (typeof code !== "string" || !/^\d{4,10}$/.test(code.trim())) return res.status(400).json({ error: "Enter the code from the SMS." });
-
-  const r = await vonage(`/${requestId}`, { code: code.trim() });
-  if (r.status === 200 && r.data.status === "completed") {
-    pending.delete(requestId);
-    issueSession(res, p.phone);
-    return res.json({ ok: true });
+  const credential = req.body?.credential;
+  if (typeof credential !== "string" || credential.length > 4096) return res.status(400).json({ error: "Missing Google credential." });
+  try {
+    google ??= new OAuth2Client(clientId());
+    const ticket = await google.verifyIdToken({ idToken: credential, audience: clientId() });
+    const p = ticket.getPayload();
+    if (!p?.email || !p.email_verified) return res.status(401).json({ error: "Your Google account has no verified email address." });
+    if (!allowed(p.email)) return res.status(403).json({ error: `${p.email} is not allowed to use this demo.` });
+    issueSession(res, { email: p.email.toLowerCase(), name: p.name ?? p.email });
+    res.json({ ok: true });
+  } catch (err) {
+    console.warn("Google sign-in rejected:", (err as Error).message);
+    res.status(401).json({ error: "Google sign-in failed. Please try again." });
   }
-  if (r.status === 404 || r.status === 410) pending.delete(requestId);
-  res.status(401).json({
-    error: r.status === 400 ? "That code is not right. Try again." : r.status === 410 || r.status === 404 ? "The code expired or was used too often. Start again." : "Could not check the code.",
-  });
 });
 
 authRouter.post("/api/auth/logout", (_req, res) => {
@@ -153,9 +119,40 @@ authRouter.post("/api/auth/logout", (_req, res) => {
   res.json({ ok: true });
 });
 
-/** Protects every /api route except the auth routes. */
+/* ---------- guards ---------- */
+
+/** Every /api route except the auth routes needs a session. */
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!authEnabled() || req.path.startsWith("/api/auth/") || !req.path.startsWith("/api/")) return next();
   if (readSession(req)) return next();
   res.status(401).json({ error: "Login required" });
+}
+
+/**
+ * Per-person visits:
+ *  - POST /api/visits: the new visit is recorded as owned by the signed-in person
+ *  - /api/visits/<id>/…: only the owner gets through; everyone else gets 404 (no hint the visit exists)
+ */
+export async function visitOwnership(req: Request, res: Response, next: NextFunction) {
+  if (!authEnabled()) return next();
+  const user = userOf(req);
+  if (!user) return next(); // requireAuth already answered
+
+  if (req.method === "POST" && req.path === "/api/visits") {
+    const json = res.json.bind(res);
+    res.json = (body: unknown) => {
+      const id = (body as { id?: unknown })?.id;
+      if (res.statusCode < 400 && typeof id === "string") {
+        setOwner(id, user).catch((err) => console.error(`[${id}] could not record owner:`, (err as Error).message));
+      }
+      return json(body);
+    };
+    return next();
+  }
+
+  const m = req.path.match(/^\/api\/visits\/([^/]+)(?:\/|$)/);
+  if (!m) return next();
+  const owner = await getOwner(m[1]).catch(() => null);
+  if (owner && owner === user) return next();
+  res.status(404).json({ error: "Not found" });
 }

@@ -98,6 +98,37 @@ export async function syncSampleData(dataDir: string) {
   return n;
 }
 
+/* ---------- ownership (who created a visit) ---------- */
+
+const owners = new Map<string, string>();
+
+/** Record the owner. In memory immediately (the browser polls the visit right away), then on disk + bucket. */
+export async function setOwner(id: string, email: string) {
+  owners.set(id, email);
+  await fs.mkdir(visitDir(id), { recursive: true });
+  await fs.writeFile(path.join(visitDir(id), "owner.txt"), email);
+  await pushVisit(id);
+}
+
+export async function getOwner(id: string): Promise<string | null> {
+  if (!validId(id)) return null;
+  const known = owners.get(id);
+  if (known) return known;
+  const file = path.join(visitDir(id), "owner.txt");
+  try {
+    await fs.access(file);
+  } catch {
+    if (!(await pullVisit(id).catch(() => false))) return null;
+  }
+  try {
+    const email = (await fs.readFile(file, "utf8")).trim();
+    if (email) owners.set(id, email);
+    return email || null;
+  } catch {
+    return null;
+  }
+}
+
 /* ---------- public API ---------- */
 
 export async function saveVisit(v: Visit) {

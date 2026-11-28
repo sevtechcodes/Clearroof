@@ -3,7 +3,7 @@ import Setup from "./Setup";
 import VisitView from "./VisitView";
 import Login from "./Login";
 
-type Me = { authenticated: boolean; required: boolean; phone?: string };
+type Me = { authenticated: boolean; required: boolean; clientId?: string; email?: string; name?: string };
 
 export default function App() {
   const [visitId, setVisitId] = useState<string | null>(() => new URLSearchParams(location.search).get("visit"));
@@ -47,7 +47,7 @@ export default function App() {
         )}
         {me?.required && me.authenticated && (
           <>
-            {me.phone && <span className="who">🔒 {me.phone}</span>}
+            {me.email && <span className="who" title={me.email}>👤 {me.name ?? me.email}</span>}
             <button className="btn ghost" onClick={logout}>Sign out</button>
           </>
         )}
@@ -55,7 +55,7 @@ export default function App() {
       {!me ? (
         <div className="loading">Loading…</div>
       ) : locked ? (
-        <Login onDone={checkAuth} />
+        <Login onDone={checkAuth} clientId={me.clientId ?? ""} />
       ) : visitId ? (
         <VisitView id={visitId} />
       ) : (

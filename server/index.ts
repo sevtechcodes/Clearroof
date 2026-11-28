@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import { normalizeChecklist } from "./checklist.js";
 import { normalizeTranscript } from "./transcript.js";
 import { getVisit, saveVisit, syncSampleData, visitDir } from "./store.js";
-import { authRouter, requireAuth } from "./auth.js";
+import { authRouter, requireAuth, visitOwnership } from "./auth.js";
 import { runPipeline } from "./pipeline/run.js";
 import { Photo, Visit } from "./types.js";
 import { transcribe } from "./voice.js";
@@ -22,21 +22,27 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        // Google Sign-In (Google Identity Services) loads its script, button iframe and styles from accounts.google.com.
+        scriptSrc: ["'self'", "https://accounts.google.com/gsi/client"],
+        frameSrc: ["https://accounts.google.com"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://accounts.google.com/gsi/style"],
         fontSrc: ["'self'", "https://fonts.gstatic.com"],
         imgSrc: ["'self'", "data:", "blob:"],
         mediaSrc: ["'self'", "blob:"],
-        connectSrc: ["'self'"],
+        connectSrc: ["'self'", "https://accounts.google.com/gsi/"],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
       },
     },
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
   }),
 );
 app.use(express.json({ limit: "1mb" }));
-// Two-factor login (Vonage Verify). Active when ACCESS_CODE is set; protects every /api route.
+// Sign in with Google (active when GOOGLE_CLIENT_ID is set): every /api route needs a session,
+// and each visit is only visible to the person who created it.
 app.use(authRouter);
 app.use(requireAuth);
+app.use(visitOwnership);
 // Endpoints that trigger paid AI calls (Gemini / Gradium / Tavily) are rate limited per IP.
 const aiLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false });
 app.use("/api", rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: "draft-7", legacyHeaders: false }));

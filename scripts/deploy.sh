@@ -13,6 +13,10 @@ SERVICE=clearroof
 BUCKET="${PROJECT_ID}-clearroof"
 RUN_SA="clearroof-run@${PROJECT_ID}.iam.gserviceaccount.com"
 SHA="$(git rev-parse --short=12 HEAD)"
+# Public OAuth client id for "Sign in with Google" (not a secret). Read from the environment or .env.
+GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID:-$({ grep -E '^GOOGLE_CLIENT_ID=' .env 2>/dev/null || true; } | head -1 | cut -d= -f2- | tr -d '\r ')}"
+ALLOWED_EMAILS="${ALLOWED_EMAILS:-}"
+[ -n "$GOOGLE_CLIENT_ID" ] || echo "⚠ GOOGLE_CLIENT_ID is empty: the deployed app will have NO login."
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/clearroof/${SERVICE}:${SHA}"
 
 say() { printf '\n\033[1;34m▸ %s\033[0m\n' "$*"; }
@@ -38,8 +42,8 @@ gcloud run deploy "$SERVICE" \
   --no-cpu-throttling \
   --min-instances 1 --max-instances 1 \
   --timeout 900 \
-  --set-env-vars "NODE_ENV=production,GEMINI_MODEL=gemini-4-hydrogen,STORAGE_BUCKET=${BUCKET}" \
-  --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,TAVILY_API_KEY=tavily-api-key:latest,GRADIUM_API_KEY=gradium-api-key:latest,VONAGE_API_KEY=vonage-api-key:latest,VONAGE_API_SECRET=vonage-api-secret:latest,ACCESS_CODE=access-code:latest,SESSION_SECRET=session-secret:latest" \
+  --set-env-vars "^|^NODE_ENV=production|GEMINI_MODEL=gemini-4-hydrogen|STORAGE_BUCKET=${BUCKET}|GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}|ALLOWED_EMAILS=${ALLOWED_EMAILS}" \
+  --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,TAVILY_API_KEY=tavily-api-key:latest,GRADIUM_API_KEY=gradium-api-key:latest,SESSION_SECRET=session-secret:latest" \
   --labels "app=clearroof,commit=${SHA}" \
   --quiet
 
