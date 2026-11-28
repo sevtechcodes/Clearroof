@@ -13,6 +13,8 @@ export interface Item {
   segment: string;
   options: string[];
   description?: string;
+  /** Reonic: must be answered (or marked not applicable) before the section can be signed. */
+  required?: boolean;
 }
 
 export interface ItemResult {

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, Evidence, Flag, Item, ItemResult, Status, Triage, Visit } from "./api";
-import HouseMap, { Zone, ZONES, zoneOfItem } from "./HouseMap";
+import HouseMap, { Zone, ZONES } from "./HouseMap";
 import House3D from "./House3D";
 import { SafeView, webglAvailable } from "./SafeView";
+import ZonePanel, { SectionBadge } from "./ZonePanel";
 import { DrawingLabels, DrawingView, useDrawing, WipeView } from "./Drawing";
 import VoiceNote from "./VoiceNote";
 import "./VisitFixes.css";
@@ -72,7 +73,11 @@ export default function VisitView({ id }: { id: string }) {
   const [pending, setPending] = useState<string | null>(null);
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<string | null>(null);
-  const [zone, setZone] = useState<Zone | null>(null);
+  // ?zone=roof opens that zone's panel directly (handy for links and demos).
+  const [zone, setZone] = useState<Zone | null>(() => {
+    const z = new URLSearchParams(location.search).get("zone");
+    return z && z in ZONES ? (z as Zone) : null;
+  });
   // 3D only where the browser supports WebGL; any 3D failure falls back to the 2D house.
   const [has3d, setHas3d] = useState(() => webglAvailable());
   const [view3d, setView3d] = useState(has3d);
@@ -201,7 +206,6 @@ export default function VisitView({ id }: { id: string }) {
 
   const visibleItem = (it: Item) => {
     const r = results[it.id];
-    if (zone && zoneOfItem(it) !== zone) return false;
     if (filter === "all") return true;
     if (!r) return false;
     if (filter === "attention") return ATTENTION.includes(r.status);
@@ -261,7 +265,7 @@ export default function VisitView({ id }: { id: string }) {
             ) : (
               <>
                 <HouseMap visit={v} active={zone} onZone={setZone} onPhoto={setLightbox} />
-                <div className="house-hint">{zone ? <>Showing <b>{ZONES[zone].label}</b> · <button className="link light" onClick={() => setZone(null)}>show all</button></> : "Tap a zone to focus the checklist"}</div>
+                <div className="house-hint">{zone ? <>Showing <b>{ZONES[zone].label}</b> · <button className="link light" onClick={() => setZone(null)}>show all</button></> : "Tap a zone to open its details"}</div>
               </>
             )}
             {has3d && <div className="view-switch">
@@ -269,6 +273,29 @@ export default function VisitView({ id }: { id: string }) {
               <button className={!view3d ? "on" : ""} onClick={() => setView3d(false)}>2D</button>
             </div>}
           </div>
+          {zone ? (
+            <ZonePanel
+              visit={v}
+              zone={zone}
+              onClose={() => setZone(null)}
+              onPhoto={setLightbox}
+              onEvidence={showEvidence}
+              photoName={(f) => photoName(v, f)}
+              humanize={(t) => humanize(v, t)}
+              renderItem={(it) => (
+                <ItemRow
+                  item={it}
+                  r={results[it.id]}
+                  visit={v}
+                  disabled={running}
+                  flash={flash.has(it.id)}
+                  onEvidence={showEvidence}
+                  onSave={(value) => act(api.setItem(id, it.id, { value }))}
+                  onClear={() => act(api.setItem(id, it.id, { clear: true }))}
+                />
+              )}
+            />
+          ) : (
           <div className="ov-col">
           <div className="overview">
             <Ring pct={readiness} />
@@ -367,6 +394,7 @@ export default function VisitView({ id }: { id: string }) {
             </div>
           )}
           </div>
+          )}
           </div>
         </>
       )}
@@ -416,7 +444,12 @@ export default function VisitView({ id }: { id: string }) {
                 <div key={g.key} id={`seg-${gi}`} className="seg-wrap">
                   {showBlock && g.block && <h2 className="block">{g.block}</h2>}
                   <div className="segment">
-                    {g.segment && g.segment !== g.block && <h3>{g.segment.replace(`${g.block}: `, "")}</h3>}
+                    {g.segment && g.segment !== g.block && (
+                      <div className="seg-head">
+                        <h3>{g.segment.replace(`${g.block}: `, "")}</h3>
+                        <SectionBadge items={g.items} results={results} />
+                      </div>
+                    )}
                     {visible.map((it) => (
                       <ItemRow
                         key={it.id}
