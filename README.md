@@ -1,80 +1,337 @@
 # ClearRoof
 
-**One visit is enough.**
+### One visit is enough.
 
-ClearRoof is a site visit copilot built for the Reonic track at Big Berlin Hack 2026.
+**ClearRoof** turns the photos and the conversation from a home visit into a **filled installer checklist**. Every answer comes with its **evidence**, and **flags** point to what is missing, contradictory or easy to overlook. It is built for the *Site Visit Copilot* challenge by Reonic at **Big Berlin Hack 2026**.
 
-Photos and the conversation from a home visit go in. A filled installer checklist comes out, with the evidence for every answer and flags for what is missing, contradictory or easy to overlook: an asbestos roof, an outdated meter cabinet, a photo nobody took. It is ready before anyone needs a second visit.
+![ClearRoof review screen: house X-ray, readiness, critical findings and the evidence-backed checklist](docs/images/review.png)
 
-## Quick start
+| | |
+|---|---|
+| ⏱ **~40 s** | from photos and transcript to a filled checklist (6 photos, 14 segments) |
+| 🔎 **100 %** | of answers carry evidence: a photo, a transcript quote, or a human correction |
+| ✅ **54 / 54** | checks pass across 3 self-built test visits ([Testing](#testing)) |
+| 🛡 **0** | open security findings is the goal ([Security](#security)) |
 
-```bash
-npm install
-cp .env.example .env      # add GEMINI_API_KEY
-npm run dev               # API on :8787, UI on http://localhost:5173
-npm run eval              # run the pipeline on the test cases in data/cases and score it
-```
+---
 
-Requires Node 20+.
+## Contents
+
+1. [The problem](#the-problem)
+2. [What ClearRoof does](#what-clearroof-does)
+3. [Demo walkthrough](#demo-walkthrough)
+4. [How it works](#how-it-works)
+5. [Testing](#testing)
+6. [Partner technologies](#partner-technologies)
+7. [Gemini model documentation](#gemini-model-documentation)
+8. [Tech stack](#tech-stack)
+9. [Setup](#setup)
+10. [API reference](#api-reference)
+11. [Project structure](#project-structure)
+12. [Security](#security)
+13. [Known limitations](#known-limitations)
+14. [Data and licensing](#data-and-licensing)
+
+---
+
+## The problem
+
+Before an installer can plan a solar, battery or heat pump system, a consultant visits the home, takes photos and talks to the homeowner. Afterwards someone fills out a **checklist** covering the roof, meter cabinet, heating, heat pump location and the customer's wishes. Planners design the system from that checklist.
+
+Filling it out by hand is slow, and important things slip through:
+
+- an **outdated meter cabinet** (wooden board, screw-in fuses, no free meter space), one of the most expensive surprises
+- an **asbestos roof** (old corrugated fibre cement)
+- a **photo nobody took**
+- a homeowner who says "we have a tank" when the photo shows a combi boiler
+
+These surface later, as a **second visit** or a surprise on **installation day**. Installer capacity is the bottleneck of the energy transition, and every hour spent on a repeat visit is an hour not spent installing.
+
+## What ClearRoof does
+
+| Input | ClearRoof | Output |
+|---|---|---|
+| Unsorted site-visit photos | **Sees:** sorts each photo, checks its quality, reads facts and risks | Filled checklist, photos in the right slots |
+| Meeting transcript | **Listens:** extracts answers with verbatim quotes | **Evidence** for every answer |
+| On-site voice notes 🎙 | **Cross-checks:** photo vs. homeowner, and flags disagreements | **Flags:** missing, conflict, risk, quality |
+| The checklist (any, built from Reonic's building blocks) | **Validates:** rejects invented quotes and invalid options | **Why it matters:** regulations and guidance with sources |
+
+**Key features**
+
+- **House X-ray.** A cutaway drawing of the home with six zones: customer wishes, roof, building and access, meter cabinet, heating, heat pump spot. Each zone glows by status and shows a count of open items. While Gemini reads the photos, each one flies into its zone. Click a zone to focus the checklist on it.
+- **Evidence everywhere.** Every answer links to its source. A photo opens in a viewer with what the AI saw. A quote jumps to the transcript, where the exact words are highlighted.
+- **Conflicts side by side.** "📷 Photos show" next to "💬 Homeowner said". One click on the right option resolves it.
+- **Human in the loop.** Answer options are clickable chips. A correction becomes ground truth, and the checklist is re-checked around it. Changed items flash, and a message summarises what changed ("1 conflict resolved · 3 open").
+- **Add a photo or a voice note** at any time. Only the new input is processed.
+- **Why this matters.** Critical flags come with a short explanation and sources from the web (via Tavily), e.g. *"PV mounting on asbestos cement roofs is not permitted under TRGS 519."*
+- **Export for planner.** The full result as JSON.
+
+## Demo walkthrough
+
+The five-minute demo Reonic asked for, step by step:
+
+1. **A visit happens.** Open ClearRoof and pick the demo visit *"Asbestos old meter"* (6 photos and a conversation), or drop in your own photos and transcript.
+
+   ![Start screen](docs/images/start.png)
+
+2. **The checklist fills itself.** A four-step progress tracker runs while the photos fly into the house. After about 40 seconds the review screen opens: 62 % filled with evidence, and 6 critical findings in red.
+3. **Gaps and conflicts.** ClearRoof flags:
+   - the **asbestos roof**: corrugated fibre cement from 1978, with TRGS 519 sources
+   - the **old meter cabinet** the homeowner calls "fine": a conflict with photo and quote side by side
+   - the **hot water conflict**: the homeowner says "a small heater under the sink", the photo shows a 150 l tank
+   - the **missing house connection box photo**
+   - a **blurry photo with a finger** in it
+
+   Click "Hot water tank", and the conflict resolves, the flag disappears and the checklist updates. Then record a **voice note** ("the house connection box is behind a locked door"). It is transcribed by Gradium, added to the conversation, and the checklist updates again.
+4. **How we know it works.** Run `npm run eval` to score 3 self-built test visits (54 checks), including a control house where ClearRoof must not invent problems. See [Testing](#testing).
 
 ## How it works
 
-The pipeline has four separate steps, not one big prompt. Every answer can be traced back to a photo or a transcript line.
+A **pipeline of separate, inspectable steps**, not one big prompt. Each step has one job, and its output is stored and visible in the UI.
 
-| Step | File | Model | What it does |
-|---|---|---|---|
-| 1 · Photo triage | [server/pipeline/triage.ts](server/pipeline/triage.ts) | Gemini vision, one call per photo, in parallel | Category, which image slot the photo belongs in, quality check (blur, dark, finger, reflection), visible facts, risks |
-| 2 · Conversation | [server/pipeline/extract.ts](server/pipeline/extract.ts) | Gemini, text only | Answers to checklist questions, each with a word-for-word quote and segment number |
-| 3 · Cross-check | [server/pipeline/fuse.ts](server/pipeline/fuse.ts) | Gemini, structured inputs only | Combines photo facts with what was said. Marks each item `filled`, `conflict`, `missing` or `needs_human`, and adds planner flags |
-| 4 · Validate | [server/pipeline/validate.ts](server/pipeline/validate.ts) | **No LLM** | Rejects quotes that are not in the transcript and photos that do not exist. Forces answers onto valid options. Turns low-confidence answers into `needs_human`. Sorts photos into slots. Domain rules make sure asbestos and old meter cabinet warnings are never dropped |
+```mermaid
+flowchart LR
+    P[📷 Photos] --> T1
+    C[💬 Transcript<br/>+ 🎙 voice notes] --> T2
+    V[🎙 Voice note] -->|Gradium STT| C
 
-Steps 1 and 2 run in parallel.
+    subgraph parallel [runs in parallel]
+      T1["1 · Photo triage<br/>Gemini vision, 1 call per photo<br/>category · slot · quality · facts · risks"]
+      T2["2 · Conversation<br/>Gemini text-only<br/>answers + verbatim quotes"]
+    end
 
-**Corrections:** a human correction becomes ground truth. Only steps 3 and 4 run again, and only new photos are triaged again, so updates are fast.
+    T1 --> F
+    T2 --> F
+    H[✋ Human corrections] --> F
+    F["3 · Cross-check<br/>Gemini on structured facts only<br/>filled · conflict · missing · needs human"] --> VAL
+    VAL["4 · Validate<br/>deterministic, no LLM<br/>grounding · options · rules"] --> R
+    R["5 · Why it matters<br/>Tavily web search<br/>rules + sources"] --> OUT[✅ Checklist + evidence + flags]
+```
 
-**Any checklist:** [server/checklist.ts](server/checklist.ts) flattens any JSON built from Reonic's building blocks (`Radio`, `Checkbox`, `Freetext`, `Image`, `Signature`, …). Nothing about the example checklist is hard-coded.
+| # | Step | File | Engine | What it does |
+|---|---|---|---|---|
+| 1 | **Photo triage** | [`server/pipeline/triage.ts`](server/pipeline/triage.ts) | Gemini vision, one call per photo, 4 in parallel | Category, which image slots the photo belongs to, quality (blur, dark, reflection, finger, cut off), facts relevant to the checklist, risks. The prompt carries the domain knowledge: screw-in fuses, fibre cement and asbestos, combi boilers, and so on. **Cached per photo**, so an added photo is the only one analysed. |
+| 2 | **Conversation** | [`server/pipeline/extract.ts`](server/pipeline/extract.ts) | Gemini, text only | Answers to checklist questions from the transcript. Each answer carries a **verbatim quote and segment number**. Uncertain speech ("I think…") lowers confidence. It never sees the photos, so it cannot mix up *heard* and *seen*. |
+| 3 | **Cross-check** | [`server/pipeline/fuse.ts`](server/pipeline/fuse.ts) | Gemini on the **structured outputs** of steps 1 and 2 only | Combines both sources per item: a clear photo usually beats a spoken guess, disagreements become `conflict`, missing support becomes `missing`. Human corrections are ground truth. Adds planner flags and a web search query for critical ones. |
+| 4 | **Validate** | [`server/pipeline/validate.ts`](server/pipeline/validate.ts) | **Plain code, no LLM** | The safety net. Every quote must really exist in the transcript, and every photo must exist. Answers are forced onto valid options. Answers without surviving evidence or with low confidence become `needs_human`. Photos are sorted into image slots, and empty slots become `missing`. Domain rules make sure asbestos, outdated meter cabinets and missing tanks are never dropped. Signatures are left for humans. |
+| 5 | **Why it matters** | [`server/pipeline/research.ts`](server/pipeline/research.ts) | Tavily | For up to 4 critical flags, looks up the rule or guidance behind the flag and attaches a short answer and sources. One search per distinct question, cached. |
+
+**Design decisions**
+
+- **Gaps are flagged, not invented.** Missing evidence → `missing`. Weak evidence → `needs_human`. A model answer is kept only if step 4 can verify its evidence.
+- **Steps 1 and 2 never see each other's input**, so a conflict between photo and homeowner is detected, not blended away.
+- **Corrections are cheap.** A human correction re-runs only steps 3 to 5. Photos are not analysed again.
+- **Any checklist.** [`server/checklist.ts`](server/checklist.ts) flattens any JSON built from Reonic's building blocks (`Title`, `Description`, `Radio`, `Checkbox`, `Freetext`, `Image`, `Signature`) into items, whatever the nesting. Nothing about the example checklist is hard-coded.
+
+**Item statuses**
+
+| Status | Meaning |
+|---|---|
+| 🟢 `filled` | Answer with verified evidence |
+| 🟠 `conflict` | Photo and conversation disagree. Both sides are shown |
+| 🟣 `needs_human` | Weak or unverifiable evidence, or low confidence |
+| 🔴 `missing` | Nothing supports an answer, or no photo for a slot |
+| ⚪ `skipped` | Signatures, which a person signs |
 
 ## Testing
 
-Each folder in `data/cases/<case>/` holds:
-- `checklist.json`
-- `transcript.json`
-- `images/`, generated with a Gemini image model via [scripts/gen-images.ts](scripts/gen-images.ts) from `photos.prompts.json`
-- `expected.json`, the answers decided in advance
+Reonic provides example data but no ground truth, and the example photos and transcripts don't belong to the same visits. So we **built our own complete visits with known answers**:
 
-`npm run eval` scores values, statuses, photo slots, the required flags and the photo-quality flags.
+- photos generated with a Gemini image model from written prompts ([`scripts/gen-images.ts`](scripts/gen-images.ts))
+- a transcript
+- an `expected.json` written **before** running the pipeline
+
+```bash
+npm run eval              # all cases
+npm run eval -- case-03   # one case
+```
+
+[`server/eval.ts`](server/eval.ts) checks values, statuses, photo slots, flags that **must** appear, flags that **must not** appear, and photo-quality flags.
 
 | Case | What it tests | Result |
 |---|---|---|
-| case-01-asbestos-old-meter | Asbestos roof, old meter cabinet the homeowner calls "fine", hot water conflict (photo shows a tank, homeowner says "small heater under the sink"), missing house connection box photo, blurry photo with a finger in it | 21/21 (gemini-4-hydrogen, ~40 s) |
-| case-02-clean-modern-house | Control case: modern house where both sources agree. The copilot must not invent problems (no asbestos or meter cabinet alarm) | 19/19 |
-| case-03-combi-boiler-bad-photos | Homeowner claims "a big tank" but the photo shows a combi boiler; meter cabinet photo too dark to use; heating photo ruined by a reflection; neighbour wall 3 m away | 14/14 |
+| [`case-01-asbestos-old-meter`](data/cases/case-01-asbestos-old-meter) | Asbestos roof; old meter cabinet the homeowner calls "fine"; hot water conflict (photo: tank, homeowner: "small heater under the sink"); missing house connection box photo; blurry photo with a finger | **21 / 21** |
+| [`case-02-clean-modern-house`](data/cases/case-02-clean-modern-house) | **Control case:** modern house, sources agree. ClearRoof must **not** invent problems | **19 / 19** |
+| [`case-03-combi-boiler-bad-photos`](data/cases/case-03-combi-boiler-bad-photos) | Homeowner claims "a big tank", photo shows a combi boiler; meter cabinet photo too dark; heating photo ruined by a reflection; neighbour wall 3 m away | **14 / 14** |
+| **Total** | `gemini-4-hydrogen` | **54 / 54** |
 
-**Total: 54/54 checks** with `gemini-4-hydrogen`.
+We also ran photo triage on all **48 example photos Reonic provided** (`scripts/triage-folder.ts`, 88 s). Every photo was assigned a sensible category. It caught:
+- old meter cabinets with screw-in fuses
+- the fibre cement roof
+- a 3 × 35 A main fuse
+- existing PV, solar thermal and a wallbox
+- a heritage half-timbered facade
+- neighbours closer than 5 m
+- blurry, dark, reflective and cut-off photos
 
-**What the tests taught us:** the clean-house case caught a false alarm. A domain rule fired on "no replacement needed". The rules now only react to risks the model reports, and never to sentences that negate the problem. The tests also showed the copilot spotting details we hadn't planned, such as existing solar panels the image generator added to a roof.
+**What testing taught us**
+
+- **A false alarm, found and fixed.** In the clean-house case, a domain rule fired on the sentence *"no replacement needed"* and flagged a brand-new meter cabinet as outdated. Rules now only react to *risks* the model reports, and never to negated sentences.
+- **Our expected answers were wrong twice.** The image generator added a cross gable and solar panels we had not asked for, and ClearRoof reported both. We corrected the ground truth, not the pipeline.
+- **Inconsistent photos are flagged, not hidden.** When two generated photos show different roofs, ClearRoof reports a conflict or asks a human, which is the right answer.
+- **Variance.** Borderline items can come out as `conflict` in one run and `needs_human` in another, so the eval accepts either where both are defensible.
 
 ## Partner technologies
 
-| Partner | Used for |
+| Partner | Role in ClearRoof | Where |
+|---|---|---|
+| **Google DeepMind Gemini** | The core of the pipeline: photo triage (vision), conversation extraction and cross-checking. A Gemini image model also generated the test photos. | [`server/gemini.ts`](server/gemini.ts), [`server/pipeline/`](server/pipeline/) |
+| **Gradium** | 🎙 On-site **voice notes**. Recorded in the browser, converted to 24 kHz mono WAV, transcribed with Gradium speech-to-text (`POST /api/speech/asr`), added to the conversation as *"Consultant (voice note)"*. Then the checklist updates. | [`server/voice.ts`](server/voice.ts), [`web/src/VoiceNote.tsx`](web/src/VoiceNote.tsx) |
+| **Tavily** | 🔎 **Why this matters.** Looks up the regulation or guidance behind critical flags (e.g. TRGS 519 for asbestos, VDE-AR-N 4100 for meter cabinets, noise rules for heat pumps) and shows a short answer with sources. | [`server/pipeline/research.ts`](server/pipeline/research.ts) |
+| **Aikido** | 🛡 **Security scanning** of this repository. Every finding is documented and fixed in code. | [`docs/security/AIKIDO.md`](docs/security/AIKIDO.md) |
+
+## Gemini model documentation
+
+All calls go through one wrapper, [`server/gemini.ts`](server/gemini.ts):
+- the official `@google/genai` SDK
+- JSON output (`responseMimeType: application/json`)
+- `temperature 0.1`
+- 2 retries with backoff
+- a 90 s timeout per call
+- a concurrency pool for photos
+
+| Use | Model | Why |
+|---|---|---|
+| Photo triage (step 1) | `gemini-4-hydrogen` (default) | Multimodal, about **4 s per photo**. In our timing on the same photo, `gemini-4-carbon` took about 11 s and `gemini-4-neon` about 13 s, with comparable descriptions. Speed matters because a visit has many photos. |
+| Conversation extraction (step 2) | `gemini-4-hydrogen` | Text-only structured extraction with verbatim quotes. |
+| Cross-check (step 3) | `gemini-4-hydrogen` | Reasons over compact structured facts, not raw images, so the call stays small and traceable. |
+| Test photo generation | `gemini-3.1-flash-image` | Fictional site-visit photos for our test cases (`scripts/gen-images.ts`). |
+
+- **Switching models:** set `GEMINI_MODEL` in `.env`. Every step uses it, and `npm run eval` scores the change.
+- **Listing the models your key can use:** `npx tsx scripts/models.ts`.
+
+## Tech stack
+
+| Layer | Technology |
 |---|---|
-| **Google DeepMind Gemini** | Core pipeline: photo triage (vision), transcript extraction and cross-checking. Default `gemini-4-hydrogen`, set with `GEMINI_MODEL`. A Gemini image model generated the test photos. |
-| **Tavily** | "Why this matters": looks up the rules and guidance behind critical flags (e.g. asbestos, TRGS 519) and attaches sources. Needs `TAVILY_API_KEY`. |
-| **Gradium** | On-site voice notes: recorded in the browser, transcribed with Gradium speech-to-text, added to the conversation, then the checklist updates. Needs `GRADIUM_API_KEY`. |
-| **Aikido** | Security scanning of this repository. |
+| Language | TypeScript (strict), Node.js 20+ |
+| Frontend | React 19, Vite, plain CSS (design tokens), hand-drawn SVG house, MediaRecorder + Web Audio for voice |
+| Backend | Express 5, multer (uploads), helmet (security headers), express-rate-limit |
+| AI | `@google/genai` (Gemini), Gradium REST STT, Tavily Search API |
+| Storage | One JSON file per visit in `runs/` (no database needed for the demo) |
+| Tooling | `tsx`, `concurrently`, headless Chrome for UI screenshots |
 
-## The UI
+## Setup
 
-- **House X-ray:** a cutaway drawing of the home with six zones: customer wishes, roof, building and access, meter cabinet, heating, heat pump spot. Each zone glows by status, and photos fly into their zone while Gemini reads them. Click a zone to filter the checklist to it.
-- **One-click fixes:** answer options are clickable chips. Conflicts show "Photos show" next to "Homeowner said". Changed items flash, and a message summarises what changed.
-- **Evidence everywhere:** a photo viewer shows what the AI saw. Clicking a quote highlights it in the transcript. "Export for planner" downloads the result as JSON.
+**Prerequisites:** Node.js 20 or newer, and a Gemini API key. Tavily and Gradium are optional; their features switch off without a key.
+
+```bash
+git clone https://github.com/sevtechcodes/Clearroof.git
+cd Clearroof
+npm install
+cp .env.example .env       # then add your keys
+npm run dev                # API on :8787, UI on http://localhost:5173
+```
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | ✅ | Gemini API key |
+| `GEMINI_MODEL` | | Model for all pipeline steps (default `gemini-4-hydrogen`) |
+| `GEMINI_TIMEOUT_MS` | | Per-call timeout (default `90000`) |
+| `TAVILY_API_KEY` | | Enables "Why this matters" |
+| `GRADIUM_API_KEY` | | Enables 🎙 voice notes |
+| `PORT` | | API port (default `8787`) |
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | API and UI with hot reload |
+| `npm run build` then `npm start` | Production build; the API also serves the UI |
+| `npm run eval` | Score the pipeline on `data/cases/` |
+| `npm run typecheck` | TypeScript check |
+| `npx tsx scripts/gen-images.ts data/cases/<case>` | Generate test photos from `photos.prompts.json` |
+| `npx tsx scripts/triage-folder.ts <dir>` | Triage a folder of photos and print a summary |
+| `npx tsx scripts/gradium-test.ts <file.wav>` | Test Gradium speech-to-text |
+
+**Using Reonic's example data:** put it in `data/reonic/` (git-ignored). Checklists, transcripts and photos found under `data/` appear automatically in the start screen.
+
+## API reference
+
+All endpoints are JSON unless noted. Endpoints that trigger AI calls are rate limited to 20 requests per minute per IP, and all `/api` routes to 600 per minute.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/samples` | Checklists, transcripts, photos and test cases found in `data/` |
+| `GET` | `/api/features` | Which optional features are enabled (`voice`, `research`) and the active model |
+| `POST` | `/api/visits` | Create a visit and start the pipeline. `multipart/form-data`: `checklist` (path in `data/`) or `checklistFile`; `transcript`, `transcriptText` or `transcriptFile`; `photos[]` and/or `sampleImages` (JSON list). Returns `{ id }` |
+| `GET` | `/api/visits/:id` | Visit state: checklist, photos, transcript, triage, `result.items`, `result.flags`, `status`, `log` |
+| `GET` | `/api/visits/:id/photos/:file` | A photo of the visit |
+| `POST` | `/api/visits/:id/photos` | Add photos. Only new ones are triaged, then steps 3 to 5 run |
+| `PATCH` | `/api/visits/:id/items/:itemId` | Correct an item: `{ value }`, or `{ clear: true }` to undo. Steps 3 to 5 re-run around it |
+| `POST` | `/api/visits/:id/voice` | Body: WAV audio. Transcribed with Gradium, added to the conversation, pipeline re-runs. Returns `{ text, segment }` |
+| `POST` | `/api/visits/:id/rerun` | Re-run everything from scratch. Corrections are kept |
+
+**Result format** (per item), close to the format Reonic suggested:
+
+```json
+"hot_water_supply": {
+  "value": ["Hot water tank"],
+  "status": "conflict",
+  "confidence": 0.85,
+  "evidence": [
+    { "type": "transcript", "segment": 9, "quote": "we just have a small heater under the sink" },
+    { "type": "photo", "file": "04_boiler_with_tank.jpg", "detail": "Floor-standing hot water storage tank next to the gas boiler" }
+  ],
+  "note": "Homeowner mentions an instantaneous heater, but the photo shows a tank."
+}
+```
+
+## Project structure
+
+```
+server/
+  index.ts              Express API, uploads, security middleware
+  checklist.ts          Generic checklist loader (any nesting of Reonic building blocks)
+  transcript.ts         Transcript loader (JSON or text) + quote grounding
+  gemini.ts             Gemini client: JSON calls, retries, timeout, concurrency pool
+  voice.ts              Gradium speech-to-text
+  store.ts              Visit persistence (runs/<id>/visit.json)
+  eval.ts               Scores the pipeline against data/cases/*/expected.json
+  pipeline/
+    triage.ts           1 · photo triage (vision)
+    extract.ts          2 · conversation extraction
+    fuse.ts             3 · cross-check
+    validate.ts         4 · deterministic validation + domain rules
+    research.ts         5 · Tavily "why it matters"
+    run.ts              orchestration
+web/src/
+  Setup.tsx             Start screen: demo visits, drag & drop, photo library
+  VisitView.tsx         Review screen: overview, checklist, flags, photos, transcript, lightbox
+  HouseMap.tsx          The house X-ray (SVG)
+  VoiceNote.tsx         Recorder with live waveform + WAV encoding
+data/cases/             Self-built test visits (photos, transcript, checklist, expected answers)
+scripts/                Image generation, batch triage, API tests
+docs/                   Screenshots and security report
+```
+
+## Security
+
+ClearRoof handles customer photos and conversations, so we scanned it with **Aikido** from the start and fixed every finding in code.
+
+- Strict **Content-Security-Policy** and security headers (helmet). `x-powered-by` is disabled.
+- **Rate limits**, tighter on endpoints that trigger paid AI calls.
+- **Path traversal protection.** Visit IDs must match the generated format. Every file name and path segment is validated (no `..`, no slashes, safe characters only) before any file access, and files are served through `sendFile`'s `root` option with dotfiles denied.
+- **Prototype pollution protection.** Corrections are only accepted for real checklist item IDs.
+- **Uploads:** image types only, 20 MB per file, sanitised file names.
+- **Secrets** live only in `.env` (git-ignored). The full git history contains no keys.
+- `npm audit`: **0 vulnerabilities**.
+
+Full report, including each Aikido finding, the fix and how we verified it: **[docs/security/AIKIDO.md](docs/security/AIKIDO.md)**.
 
 ## Known limitations
 
-- Conditional checklist items (show item X only if Y) are parsed but not evaluated yet.
-- Results vary slightly between runs (LLM). Borderline items can come out as `conflict` in one run and `needs_human` in another.
-- All test photos are AI-generated, so photos within one case are not always consistent with each other.
+- **Reonic's own checklist schema.** We tested with our own checklist built from the example items in Reonic's brief. The loader is generic, but running it on Reonic's full `schema.json` is the next step.
+- **Conditional items** ("show X only if Y") are parsed but not evaluated yet. All items are shown.
+- **LLM variance.** Borderline items can change between `conflict` and `needs_human` from run to run.
+- **Voice notes** are transcribed after recording (Gradium REST), not streamed live yet.
+- **No user accounts.** It is a local, single-user demo. A production version needs authentication and per-installer data separation.
+- **Synthetic test photos.** All test photos are AI-generated, so photos within one case are not always fully consistent.
 
-## Data
+## Data and licensing
 
-All Reonic data and generated test data is fictional. Reonic's data is used only for this hackathon.
+- All data is **fictional**. Our test photos are AI-generated (see `photos.prompts.json` in each case), and transcripts and checklists are written by us.
+- Reonic's example data was used **only for this hackathon** and is **not** part of this repository (`data/reonic/` is git-ignored).
+- No real personal data is processed or stored.
+
+---
+
+**ClearRoof: one visit is enough.** Built at Big Berlin Hack 2026 for the Reonic track.
