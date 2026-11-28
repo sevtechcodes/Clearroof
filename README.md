@@ -4,14 +4,14 @@
 
 **ClearRoof** turns the photos and the conversation from a home visit into a **filled installer checklist**. Every answer comes with its **evidence**, and **flags** point to what is missing, contradictory or easy to overlook. It is built for the *Site Visit Copilot* challenge by Reonic at **Big Berlin Hack 2026**.
 
-![ClearRoof review screen: house X-ray, readiness, critical findings and the evidence-backed checklist](docs/images/review.png)
+![ClearRoof review screen: the house with its zones, readiness, critical findings and the evidence-backed checklist](docs/images/review-3d.png)
 
 | | |
 |---|---|
-| ⏱ **1–3 min** | from photos and conversation to a filled checklist (~40 s for 6 photos; ~2½ min for Reonic's 78-item checklist and a 30-minute conversation) |
+| ✅ **48 / 48** | checks on **Reonic's real checklist and 3 real transcripts**, with strict scoring ([Testing](#testing)) |
 | 🔎 **100 %** | of answers carry evidence: a photo, a transcript quote, or a human correction |
-| ✅ **48 / 48** | checks on Reonic's real checklist and 3 real transcripts, with strict scoring ([Testing](#testing)) |
-| 🛡 **0** | open security findings is the goal ([Security](#security)) |
+| 🧭 **5 steps** | photos → conversation → cross-check → deterministic validation → "why it matters", not one giant prompt ([Technical depth](#technical-depth)) |
+| ⏱ **1–3 min** | from photos and conversation to a filled checklist; corrections afterwards are instant |
 
 **▶ Live demo:** [clearroof-852465351804.europe-west3.run.app](https://clearroof-852465351804.europe-west3.run.app). Sign in with any Google account; your visits are private to you.
 
@@ -21,18 +21,21 @@
 
 1. [The problem](#the-problem)
 2. [What ClearRoof does](#what-clearroof-does)
-3. [Demo walkthrough](#demo-walkthrough)
-4. [How it works](#how-it-works)
-5. [Testing](#testing)
-6. [Partner technologies](#partner-technologies)
-7. [Gemini model documentation](#gemini-model-documentation)
-8. [Tech stack](#tech-stack)
-9. [Setup](#setup)
-10. [API reference](#api-reference)
-11. [Project structure](#project-structure)
-12. [Security](#security)
-13. [Known limitations](#known-limitations)
-14. [Data and licensing](#data-and-licensing)
+3. [Screenshots](#screenshots)
+4. [Demo walkthrough](#demo-walkthrough)
+5. [How it works](#how-it-works)
+6. [Technical depth](#technical-depth)
+7. [Testing](#testing)
+8. [Partner technologies](#partner-technologies)
+9. [Gemini model documentation](#gemini-model-documentation)
+10. [Tech stack](#tech-stack)
+11. [Setup](#setup)
+12. [API reference](#api-reference)
+13. [Project structure](#project-structure)
+14. [Deployment](#deployment)
+15. [Security](#security)
+16. [Known limitations](#known-limitations)
+17. [Data and licensing](#data-and-licensing)
 
 ---
 
@@ -53,39 +56,44 @@ These surface later, as a **second visit** or a surprise on **installation day**
 
 | Input | ClearRoof | Output |
 |---|---|---|
-| Unsorted site-visit photos | **Sees:** sorts each photo, checks its quality, reads facts and risks | Filled checklist, photos in the right slots |
-| Meeting transcript | **Listens:** extracts answers with verbatim quotes | **Evidence** for every answer |
-| On-site voice notes 🎙 | **Cross-checks:** photo vs. homeowner, and flags disagreements | **Flags:** missing, conflict, risk, quality |
-| The checklist (any, built from Reonic's building blocks) | **Validates:** rejects invented quotes and invalid options | **Why it matters:** regulations and guidance with sources |
+| Unsorted site-visit photos (upload, in-app camera or library) | **Sees:** sorts each photo into its slot, checks its quality, reads facts and risks | Filled checklist, photos in the right slots |
+| The conversation (transcript, recording or upload) and on-site voice notes 🎙 | **Listens:** extracts answers with verbatim quotes; measured values beat guesses | **Evidence** for every answer |
+| The checklist, in Reonic's own format | **Cross-checks** photo vs. homeowner, then **validates** in plain code | **Findings:** missing, conflict, risk, quality, each with "why it matters" |
 
 **Key features**
 
-- **House X-ray.** A cutaway drawing of the home with six zones: customer wishes, roof, building and access, meter cabinet, heating, heat pump spot. Each zone glows by status and shows a count of open items. While Gemini reads the photos, each one flies into its zone. Click a zone to focus the checklist on it.
-- **Evidence everywhere.** Every answer links to its source. A photo opens in a viewer with what the AI saw. A quote jumps to the transcript, where the exact words are highlighted.
+- **The house as the map.** A 3D model of the home (with a matching 2D front view) and six zones: customer wishes, roof, building & access, meter & grid, heating & hot water, heat pump spot. Zones glow by status, photos fly into their zone while Gemini reads them, and a click opens the **zone panel**: that zone's questions, photos and findings, editable in place, like Reonic's room-by-room capture.
+- **Evidence everywhere.** Every answer links to its source. A photo opens with what the AI saw (and an F13 vector drawing of it). A quote jumps to the conversation, where the exact words are highlighted.
 - **Conflicts side by side.** "📷 Photos show" next to "💬 Homeowner said". One click on the right option resolves it.
-- **Human in the loop.** Answer options are clickable chips. A correction becomes ground truth, and the checklist is re-checked around it. Changed items flash, and a message summarises what changed ("1 conflict resolved · 3 open").
-- **Add a photo or a voice note** at any time. Only the new input is processed.
-- **Why this matters.** Critical flags come with a short explanation and sources from the web (via Tavily), e.g. *"PV mounting on asbestos cement roofs is not permitted under TRGS 519."*
-- **Export for planner.** The full result as JSON.
+- **Human in the loop.** Answer options are clickable chips. A correction is applied **instantly** (no AI call) and never changes other answers. Changed items flash, and a message summarises what changed.
+- **Ask the homeowner.** Every unanswered question comes with the question to ask, ready to copy; a follow-up list collects them.
+- **Ready to sign.** Each section shows Reonic's completion rule ("3/4 required answered" or "✓ Ready for your signature"). The AI never signs.
+- **Why this matters.** Critical findings come with the rule behind them and sources (via Tavily), e.g. *"PV mounting on asbestos cement roofs is not permitted under TRGS 519."*
+- **My visits.** Sign in with Google; each consultant sees their own visits, named by customer or address, with progress at a glance.
+- **Export for the planner** with Reonic's item and option ids, evidence and findings.
+
+## Screenshots
+
+| | |
+|---|---|
+| **Sign in** with Google, visits private per person ![Sign-in](docs/images/signin.png) | **Start:** my visits, demo visits, new visit ![Start screen](docs/images/start.png) |
+| **Filling the checklist:** 5 steps, photos land in their zone ![Progress](docs/images/progress.png) | **Zone panel:** a conflict between photo and homeowner, in the meter cabinet ![Zone panel](docs/images/zone-panel.png) |
+| **Review in 3D:** zones, findings, readiness ![Review 3D](docs/images/review-3d.png) | **The same house in 2D**, for browsers without 3D ![Review 2D](docs/images/review-2d.png) |
 
 ## Demo walkthrough
 
 The five-minute demo Reonic asked for, step by step:
 
-1. **A visit happens.** Open ClearRoof and pick the demo visit *"Asbestos old meter"* (6 photos and a conversation), or drop in your own photos and transcript.
-
-   ![Start screen](docs/images/start.png)
-
-2. **The checklist fills itself.** A four-step progress tracker runs while the photos fly into the house. After about 40 seconds the review screen opens: 62 % filled with evidence, and 6 critical findings in red.
+1. **A visit happens.** Sign in, then start a demo visit (e.g. *Reonic visit 2 · oil heating & solar thermal*, or *Asbestos roof & old meter cabinet* with photos), or create a new visit with your own photos and conversation.
+2. **The checklist fills itself.** A five-step tracker runs while the photos fly into the house. On the photo case this takes about 40 seconds; a full Reonic conversation takes 2–3 minutes.
 3. **Gaps and conflicts.** ClearRoof flags:
-   - the **asbestos roof**: corrugated fibre cement from 1978, with TRGS 519 sources
-   - the **old meter cabinet** the homeowner calls "fine": a conflict with photo and quote side by side
-   - the **hot water conflict**: the homeowner says "a small heater under the sink", the photo shows a 150 l tank
-   - the **missing house connection box photo**
-   - a **blurry photo with a finger** in it
+   - the **asbestos roof**: corrugated fibre cement from 1978, with the TRGS 519 rule behind it
+   - the **old meter cabinet** the homeowner calls "fine": photo and quote side by side
+   - the **hot water conflict**: the homeowner says "a small heater under the sink", the photo shows a tank
+   - the **missing house connection box photo**, and a **blurry photo with a finger** in it
 
-   Click "Hot water tank", and the conflict resolves, the flag disappears and the checklist updates. Then record a **voice note** ("the house connection box is behind a locked door"). It is transcribed by Gradium, added to the conversation, and the checklist updates again.
-4. **How we know it works.** Run `npm run eval` to score 3 self-built test visits (54 checks), including a control house where ClearRoof must not invent problems. See [Testing](#testing).
+   Click a zone of the house to open its panel, click the right answer, and the checklist updates instantly. Record a **voice note**; Gradium transcribes it and the checklist updates again. Sections switch to **"Ready for your signature"** once their required questions are answered.
+4. **How we know it works.** `npm run eval` scores Reonic's 3 real transcripts (48/48) and our own photo visits, including a control house where ClearRoof must not invent problems. See [Testing](#testing).
 
 ## How it works
 
@@ -134,6 +142,23 @@ flowchart LR
 | 🟣 `needs_human` | Weak or unverifiable evidence, or low confidence |
 | 🔴 `missing` | Nothing supports an answer, or no photo for a slot |
 | ⚪ `skipped` | Signatures, which a person signs |
+
+## Technical depth
+
+**Why a pipeline and not one prompt.** Each problem that a single "fill this checklist" prompt has is handled by a specific design decision:
+
+| What goes wrong with one big prompt | What ClearRoof does instead | Where |
+|---|---|---|
+| The model mixes up what it *saw* and what it *heard*, so contradictions disappear | Photos and conversation are read by **separate steps that never see each other's input**; a third step compares their structured results | `triage.ts`, `extract.ts`, `fuse.ts` |
+| Invented quotes or photos as "evidence" | Every quote is checked against the transcript (whole words, ±2 lines), every photo against the visit; unverifiable answers become "to check" | `validate.ts`, `transcript.ts` |
+| Fuzzy answers ("unknown" read as "No") | Answers must match an option **exactly**, otherwise a human decides | `validate.ts` |
+| A guess overrides a measurement | Extraction prefers measured values, nameplates and invoices over estimates, and keeps the guess as a weaker claim | `extract.ts` |
+| Critical risks get lost in a long answer | Domain rules in plain code guarantee the asbestos, meter cabinet and hot-water-tank findings | `validate.ts` |
+| Checklist logic is ignored | Reonic's `conditionalAction` (show/hide) and `required` are evaluated on validated answers, in checklist order | `checklist.ts`, `validate.ts` |
+| Every correction re-asks the model and can change other answers | The cross-check result is stored; a correction only re-validates (**~0.1 s**, no AI call) | `run.ts` |
+| One slow or failed call breaks everything | One run per visit at a time (queued), retries and timeouts, photos analysed in parallel and cached, failed photos retried | `run.ts`, `gemini.ts`, `triage.ts` |
+
+**Measured, not assumed.** The pipeline is scored by `npm run eval` against answers written before the run (see [Testing](#testing)). A code review and an Aikido scan found real issues (fuzzy option matching, a negation filter hiding a warning, overlapping runs, an authentication bypass); all are fixed and documented.
 
 ## Testing
 
@@ -257,15 +282,23 @@ All endpoints are JSON unless noted. Endpoints that trigger AI calls are rate li
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/samples` | Checklists, transcripts, photos and test cases found in `data/` |
-| `GET` | `/api/features` | Which optional features are enabled (`voice`, `research`) and the active model |
-| `POST` | `/api/visits` | Create a visit and start the pipeline. `multipart/form-data`: `checklist` (path in `data/`) or `checklistFile`; `transcript`, `transcriptText` or `transcriptFile`; `photos[]` and/or `sampleImages` (JSON list). Returns `{ id }` |
+| `GET` | `/api/auth/me` | Sign-in state and the Google client id |
+| `POST` | `/api/auth/google` | Google ID token → session cookie (`remember: true` = 30 days) |
+| `POST` | `/api/auth/logout` | End the session |
+| `GET` | `/api/samples` | Checklists, conversations, photos and demo visits the app offers |
+| `GET` | `/api/features` | Which optional features are enabled and the active model |
+| `GET` | `/api/visits` | **My visits**: the signed-in person's visits, newest first, with progress summaries |
+| `POST` | `/api/visits` | Create a visit and start the pipeline. `multipart/form-data`: `name`, `checklist` or `checklistFile`, `transcript` / `conversation` / `transcriptText` / `transcriptFile`, `photos[]` and/or `sampleImages`. Returns `{ id }` |
 | `GET` | `/api/visits/:id` | Visit state: checklist, photos, transcript, triage, `result.items`, `result.flags`, `status`, `log` |
+| `PATCH` | `/api/visits/:id` | Rename a visit (customer / address) |
 | `GET` | `/api/visits/:id/photos/:file` | A photo of the visit |
-| `POST` | `/api/visits/:id/photos` | Add photos. Only new ones are triaged, then steps 3 to 5 run |
-| `PATCH` | `/api/visits/:id/items/:itemId` | Correct an item: `{ value }`, or `{ clear: true }` to undo. Steps 3 to 5 re-run around it |
-| `POST` | `/api/visits/:id/voice` | Body: WAV audio. Transcribed with Gradium, added to the conversation, pipeline re-runs. Returns `{ text, segment }` |
-| `POST` | `/api/visits/:id/rerun` | Re-run everything from scratch. Corrections are kept |
+| `POST` | `/api/visits/:id/photos` | Add photos; only new ones are analysed |
+| `PATCH` | `/api/visits/:id/items/:itemId` | Correct an item: `{ value }`, or `{ clear: true }` to undo. Instant re-validation |
+| `POST` | `/api/visits/:id/voice` | WAV audio → Gradium transcript → added to the conversation → pipeline re-runs |
+| `GET` | `/api/visits/:id/drawings/:file` | F13 vector drawing of a photo (`?retry=1` to redraw, rate limited) |
+| `POST` | `/api/visits/:id/rerun` | Re-run everything from scratch (corrections are kept) |
+| `GET` / `POST` / `DELETE` | `/api/conversations` | Saved conversations (recordings, uploads, pasted text) of the signed-in person |
+| `POST` | `/api/transcribe` | Transcribe a recording or audio file with Gradium |
 
 **Result format** (per item), close to the format Reonic suggested:
 
@@ -287,27 +320,38 @@ All endpoints are JSON unless noted. Endpoints that trigger AI calls are rate li
 ```
 server/
   index.ts              Express API, uploads, security middleware
-  checklist.ts          Generic checklist loader (any nesting of Reonic building blocks)
+  auth.ts               Sign in with Google, sessions, per-person visit ownership
+  env.ts                .env loading; blank values count as unset
+  checklist.ts          Reonic checklist format (exact) + generic loader, show/hide conditions
   transcript.ts         Transcript loader (JSON or text) + quote grounding
+  conversations.ts      Saved conversations (recordings, uploads, pasted text)
   gemini.ts             Gemini client: JSON calls, retries, timeout, concurrency pool
   voice.ts              Gradium speech-to-text
-  store.ts              Visit persistence (runs/<id>/visit.json)
-  eval.ts               Scores the pipeline against data/cases/*/expected.json
+  f13.ts                F13 vector drawings of photos (queue, cache, SVG sanitising)
+  store.ts              Visits on disk + Cloud Storage mirror, summaries for "My visits"
+  eval.ts               Scores the pipeline against expected answers
   pipeline/
-    triage.ts           1 · photo triage (vision)
+    triage.ts           1 · photo analysis (vision)
     extract.ts          2 · conversation extraction
     fuse.ts             3 · cross-check
-    validate.ts         4 · deterministic validation + domain rules
+    validate.ts         4 · deterministic validation, conditions, domain rules
     research.ts         5 · Tavily "why it matters"
-    run.ts              orchestration
+    run.ts              orchestration: one run per visit, instant corrections
 web/src/
-  Setup.tsx             Start screen: demo visits, drag & drop, photo library
-  VisitView.tsx         Review screen: overview, checklist, flags, photos, transcript, lightbox
-  HouseMap.tsx          The house X-ray (SVG)
-  VoiceNote.tsx         Recorder with live waveform + WAV encoding
+  App.tsx, Login.tsx    Shell and Google sign-in page
+  Setup.tsx             Start: my visits, demo visits, new visit (camera, recording, uploads)
+  VisitView.tsx         Review: overview, checklist, findings, photos, conversation, export
+  ZonePanel.tsx         Zone detail panel and "ready to sign" per section
+  House3D.tsx           3D house (Three.js) with zones and installations
+  HouseMap.tsx          The same house as a 2D front view; zone mapping
+  houseFacts.ts         What both house views draw from (asbestos, old meter, tank, …)
+  FollowUp.tsx          Follow-up list: what to ask or photograph to complete the record
+  Drawing.tsx           F13 drawing viewer (photo / compare / drawing)
+  VoiceNote.tsx, Camera.tsx   Recording and in-app camera
+  SafeView.tsx, resize.ts     WebGL fallback, photo shrinking before upload
 data/cases/             Self-built test visits (photos, transcript, checklist, expected answers)
-scripts/                Image generation, batch triage, API tests
-docs/                   Screenshots and security report
+scripts/                GCP setup, deploy, image generation, batch triage, API tests
+docs/                   Screenshots, security report, pitch deck
 ```
 
 ## Deployment
