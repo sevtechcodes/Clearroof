@@ -6,5 +6,5 @@ runs/
 data/cases/*/last-result.json
 
 # Photo sets not published (Reonic data is for this hackathon only)
-images/
+/images/
 data/reonic/
