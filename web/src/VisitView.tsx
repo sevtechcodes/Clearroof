@@ -7,6 +7,7 @@ import { DrawingLabels, DrawingView, useDrawing, WipeView } from "./Drawing";
 import VoiceNote from "./VoiceNote";
 import "./VisitFixes.css";
 import { shrinkAll } from "./resize";
+import { buildFollowUp, FollowUpCard, FollowUpDialog } from "./FollowUp";
 
 const STATUS_LABEL: Record<Status, string> = {
   filled: "Answered",
@@ -77,6 +78,7 @@ export default function VisitView({ id }: { id: string }) {
   const [view3d, setView3d] = useState(has3d);
   const [allCritical, setAllCritical] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [followUp, setFollowUp] = useState(false);
   const saveName = async () => {
     if (nameDraft === null) return;
     try {
@@ -176,6 +178,18 @@ export default function VisitView({ id }: { id: string }) {
     : openCount === 0
       ? `All answered · ${high.length} critical finding${high.length > 1 ? "s" : ""} to pass on`
       : `${openCount} question${openCount > 1 ? "s" : ""} need${openCount === 1 ? "s" : ""} your review`;
+  const todo = buildFollowUp(v);
+  /** Show one item in the checklist: clear filters so it is rendered, then scroll to it and flash it. */
+  const jumpTo = (itemId: string) => {
+    setFollowUp(false);
+    setFilter("all");
+    setZone(null);
+    setTimeout(() => {
+      document.getElementById(`item-${itemId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setFlash(new Set([itemId]));
+      setTimeout(() => setFlash(new Set()), 2600);
+    }, 50);
+  };
   const segVisible = (g: { items: Item[] }) => g.items.some((it) => results[it.id] && visibleItem(it));
 
   const showEvidence = (e: Evidence) => {
@@ -331,6 +345,8 @@ export default function VisitView({ id }: { id: string }) {
             </div>
           </div>
 
+          <FollowUpCard list={todo} pct={readiness} onOpen={() => setFollowUp(true)} />
+
           {high.length > 0 && (
             <div className="critical">
               <span className="crit-icon">⚠</span>
@@ -436,6 +452,7 @@ export default function VisitView({ id }: { id: string }) {
         </div>
       )}
 
+      {followUp && <FollowUpDialog v={v} list={todo} onClose={() => setFollowUp(false)} onJump={jumpTo} />}
       {lightbox && <Lightbox v={v} file={lightbox} onClose={() => setLightbox(null)} onNav={setLightbox} />}
       {toast && <div className="toast">✓ {toast}</div>}
     </main>
@@ -544,7 +561,7 @@ function ItemRow(props: {
   const toggleBox = (o: string) => !disabled && props.onSave(arr.includes(o) ? arr.filter((x) => x !== o) : [...arr, o]);
 
   return (
-    <div className={`item ${status ?? "pending"}${props.flash ? " flash" : ""}`}>
+    <div id={`item-${item.id}`} className={`item ${status ?? "pending"}${props.flash ? " flash" : ""}`}>
       <div className="item-head">
         <div className="item-label">{item.label}</div>
         <div className="row">
