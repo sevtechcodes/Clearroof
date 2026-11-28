@@ -14,7 +14,8 @@ import { authEnabled, authRouter, requireAuth, userOf, visitOwnership } from "./
 import { conversationText, deleteConversation, listConversations, readConversation, saveConversation, validName } from "./conversations.js";
 import { runPipeline } from "./pipeline/run.js";
 import { Photo, Visit } from "./types.js";
-import { transcribe } from "./voice.js";
+import { speak, transcribe } from "./voice.js";
+import { askText, briefing } from "./briefing.js";
 import { cachedDrawing, f13Enabled, queueDrawing } from "./f13.js";
 
 const app = express();
@@ -333,6 +334,76 @@ app.post("/api/transcribe", aiLimiter, express.raw({ type: ["audio/*", "applicat
 });
 
 /** On-site voice note (Gradium STT): transcribe, append to the conversation, re-run. */
+/**
+ * Gradium "talks back": the open points of a visit (or of some of its items, e.g. one zone),
+ * read aloud as WAV. The text is composed by the server from the visit's results, never sent by
+ * the client, so the paid voice API cannot be used for arbitrary text.
+ */
+app.post("/api/visits/:id/speak", aiLimiter, async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  if (!v.result) return res.status(409).json({ error: "The checklist is not filled yet." });
+  if (!process.env.GRADIUM_API_KEY) return res.status(503).json({ error: "Voice is not configured." });
+  const known = new Set(v.checklist.items.map((i) => i.id));
+  const ids = Array.isArray(req.body?.itemIds) ? req.body.itemIds.filter((x: unknown) => typeof x === "string" && known.has(x)).slice(0, 200) : undefined;
+  // mode "ask": one open question (voice interview); otherwise the briefing of what is still open.
+  const text =
+    req.body?.mode === "ask" && ids?.length === 1
+      ? askText(v, ids[0], Number(req.body?.n) || undefined, Number(req.body?.total) || undefined)
+      : briefing(v, ids);
+  if (!text) return res.status(400).json({ error: "Nothing to read." });
+  try {
+    const wav = await speak(text);
+    res.setHeader("Content-Type", "audio/wav");
+    res.setHeader("X-Briefing-Text", encodeURIComponent(text).slice(0, 4000));
+    res.send(wav);
+  } catch (err) {
+    console.error(`[${v.id}] speak failed:`, (err as Error).message);
+    res.status(502).json({ error: "Could not create the audio. Try again." });
+  }
+});
+
+/** Voice interview, step 1: transcribe one spoken answer (nothing is stored yet). */
+app.post("/api/visits/:id/listen", aiLimiter, express.raw({ type: ["audio/*", "application/octet-stream"], limit: "10mb" }), async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "No audio received" });
+  try {
+    const text = await transcribe(req.body, String(req.headers["content-type"] ?? "audio/wav"), String(req.query.lang ?? "en"));
+    if (!text) return res.status(422).json({ error: "No speech recognised. Try again a bit closer to the mic." });
+    res.json({ text });
+  } catch (err) {
+    res.status(502).json({ error: (err as Error).message });
+  }
+});
+
+/**
+ * Voice interview, step 2: the answers become part of the conversation ("ClearRoof asked" /
+ * "Homeowner (voice answer)"), so the checklist fills them with the spoken words as evidence.
+ */
+app.post("/api/visits/:id/interview", aiLimiter, async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  if (v.status === "running") return res.status(409).json({ error: "The checklist is being updated. Try again when it is done." });
+  const list = Array.isArray(req.body?.answers) ? req.body.answers.slice(0, 30) : [];
+  const known = new Map(v.checklist.items.map((i) => [i.id, i]));
+  let index = v.transcript.reduce((m, s) => Math.max(m, s.index), -1) + 1;
+  const time = new Date().toTimeString().slice(0, 8);
+  let added = 0;
+  for (const a of list) {
+    const item = known.get(String(a?.itemId ?? ""));
+    const text = String(a?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 1000);
+    if (!item || !text) continue;
+    const q = askText(v, item.id) ?? item.label;
+    v.transcript.push({ index: index++, speaker: "Consultant (ClearRoof asked)", time, text: q });
+    v.transcript.push({ index: index++, speaker: "Homeowner (voice answer)", time, text });
+    added++;
+  }
+  if (!added) return res.status(400).json({ error: "No answers to save." });
+  runPipeline(v, { reextract: true });
+  res.json({ ok: true, added });
+});
+
 app.post("/api/visits/:id/voice", aiLimiter, express.raw({ type: ["audio/*", "application/octet-stream"], limit: "25mb" }), async (req, res) => {
   const v = await getVisit(visitId(req.params.id));
   if (!v) return res.status(404).json({ error: "Not found" });

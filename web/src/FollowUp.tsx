@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ItemResult, Visit } from "./api";
 import "./FollowUp.css";
+import VoiceInterview from "./VoiceInterview";
 
 /**
  * "To complete this record": everything the visit still lacks, grouped into
@@ -107,6 +108,7 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
   const [body, setBody] = useState(draft.body);
   const [sent, setSent] = useState<{ to: string; at: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [voice, setVoice] = useState(false);
   useEffect(() => {
     setSubject(draft.subject);
     setBody(draft.body);
@@ -142,7 +144,16 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
 
   return (
     <div className="lb" onClick={onClose}>
-      <div className="fu-box" role="dialog" aria-label="Complete the record" onClick={(e) => e.stopPropagation()}>
+      <div className="fu-box" role="dialog" aria-label="Complete the record" onClick={(e) => e.stopPropagation()} style={{ position: "relative" }}>
+        {voice && (
+          <VoiceInterview
+            visitId={v.id}
+            questions={list.questions.map((x) => ({ itemId: x.itemId, text: x.text }))}
+            onClose={() => setVoice(false)}
+            // The checklist updates on the server; reload so the review screen follows the new run.
+            onSaved={() => location.reload()}
+          />
+        )}
         <div className="fu-list">
           <div className="row between">
             <h3>To complete this record</h3>
@@ -150,6 +161,11 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
           </div>
           {group("📷", "Photos to take", "Missing or unusable photos", list.photos)}
           {group("💬", "Questions for the homeowner", "Not answered by the photos or the conversation", list.questions)}
+          {list.questions.length > 0 && (
+            <button className="btn primary sm fu-voice" onClick={() => setVoice(true)} title="ClearRoof reads each question aloud and writes down the spoken answer (Gradium)">
+              🎙 Ask by voice
+            </button>
+          )}
           {group("✔", "Answers to confirm", "Conflicts and answers with weak evidence", list.confirm)}
           {!total(list) && <p className="muted">🎉 Nothing left. The record is complete.</p>}
         </div>
