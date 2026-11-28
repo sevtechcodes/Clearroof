@@ -157,7 +157,9 @@ export function validate(
   // Risks seen in photos + domain rules. Rules guarantee the critical ones are never dropped.
   const RULES: { re: RegExp; level: Flag["level"]; text: string }[] = [
     { re: /asbest|fibre cement|fiber cement|eternit/i, level: "high", text: "Possible asbestos roof (corrugated fibre cement). Must be checked before mounting." },
-    { re: /screw[- ]?(in )?fuse|wooden board|ferraris|meter cabinet.*(replace|outdated|old)/i, level: "high", text: "Outdated meter cabinet: replacement likely needed before PV / heat pump." },
+    // Only strong, visible signals of an old cabinet. "Replacement may be needed" alone is not enough:
+    // the clean-house test case showed that wording appears for modern cabinets too.
+    { re: /screw[- ]?in fuse|ceramic fuse|diazed|wooden (mounting )?board|ferraris|rotary meter|outdated meter cabinet/i, level: "high", text: "Outdated meter cabinet: replacement likely needed before PV / heat pump." },
     { re: /no (hot water )?tank|combi boiler|instantaneous/i, level: "medium", text: "No hot water tank: a heat pump will need a new tank." },
   ];
   const riskTexts = Object.values(triage)

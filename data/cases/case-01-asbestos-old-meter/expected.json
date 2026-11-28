@@ -31,10 +31,14 @@
       "status": "conflict"
     },
     "hp_distance_neighbours": {
-      "value": "10–20 m",
+      "oneOf": [
+        "10–20 m",
+        "20–50 m"
+      ],
       "status": [
         "filled",
-        "needs_human"
+        "needs_human",
+        "conflict"
       ]
     },
     "photo_house_connection_box": {
@@ -71,5 +75,5 @@
   "photo_quality_issue": [
     "06_meter_blurry.jpg"
   ],
-  "_notes": "roof_tile_type / hp_distance_neighbours: the generated photos are not fully consistent (02 shows a different roof; 05 suggests a larger distance), so asking a human is an acceptable answer."
+  "_notes": "roof_tile_type / hp_distance_neighbours: the generated photos are not fully consistent (02 shows a different roof; 05 suggests a larger distance), so asking a human is an acceptable answer. hp_distance_neighbours: photo 05 shows a neighbour further away than the homeowner's 15 m, so a conflict is a defensible answer."
 }
