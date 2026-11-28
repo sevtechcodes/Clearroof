@@ -124,7 +124,9 @@ authRouter.post("/api/auth/logout", (_req, res) => {
 
 /** Every /api route except the auth routes needs a session. */
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
-  if (!authEnabled() || req.path.startsWith("/api/auth/") || !req.path.startsWith("/api/")) return next();
+  // Express matches routes case-insensitively ("/API/samples" reaches "/api/samples"), so compare lower-case.
+  const p = req.path.toLowerCase();
+  if (!authEnabled() || p.startsWith("/api/auth/") || !p.startsWith("/api/")) return next();
   if (readSession(req)) return next();
   res.status(401).json({ error: "Login required" });
 }
@@ -139,7 +141,8 @@ export async function visitOwnership(req: Request, res: Response, next: NextFunc
   const user = userOf(req);
   if (!user) return next(); // requireAuth already answered
 
-  if (req.method === "POST" && req.path === "/api/visits") {
+  const p = req.path.toLowerCase().replace(/\/+$/, "");
+  if (req.method === "POST" && p === "/api/visits") {
     const json = res.json.bind(res);
     res.json = (body: unknown) => {
       const id = (body as { id?: unknown })?.id;
@@ -151,7 +154,7 @@ export async function visitOwnership(req: Request, res: Response, next: NextFunc
     return next();
   }
 
-  const m = req.path.match(/^\/api\/visits\/([^/]+)(?:\/|$)/);
+  const m = p.match(/^\/api\/visits\/([^/]+)(?:\/|$)/);
   if (!m) return next();
   const owner = await getOwner(m[1]).catch(() => null);
   if (owner && owner === user) return next();
