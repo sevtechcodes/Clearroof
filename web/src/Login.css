@@ -1,0 +1,20 @@
+/* Login (Vonage 2FA) — kept in its own file so it doesn't collide with styles.css edits */
+.login { min-height: calc(100vh - 60px); display: grid; place-items: center; padding: 24px; background: radial-gradient(900px 400px at 70% 0%, #2a3aa8 0%, #0b1240 65%); }
+.login-card { width: 100%; max-width: 420px; background: #fff; border-radius: 20px; padding: 30px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.5); }
+.login-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: var(--brand); margin-bottom: 18px; }
+.login-brand .logo { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, #5b6cff, #8fa0ff); display: grid; place-items: center; color: #fff; font-size: 14px; }
+.login h1 { font-size: 24px; margin: 0 0 6px; }
+.login p { margin: 0 0 18px; font-size: 13.5px; }
+.login form { display: flex; flex-direction: column; gap: 14px; }
+.login label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.login input { border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font: inherit; font-size: 15px; }
+.login input:focus { outline: 3px solid var(--brand-soft); border-color: var(--brand-2); }
+.login input.otp { font-size: 26px; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.login .btn.lg { justify-content: center; margin-top: 4px; }
+.factors { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.factor { font-size: 12px; font-weight: 700; color: var(--muted); background: var(--gray-bg); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.factor.on { background: var(--brand-soft); color: var(--brand-2); }
+.factor.done { background: var(--ok-bg); color: var(--ok); }
+.factor-line { flex: 1; height: 2px; background: var(--line); }
+.login-foot { margin-top: 20px; font-size: 12px; color: var(--muted); text-align: center; }
+.topbar .who { font-size: 12px; opacity: 0.7; }

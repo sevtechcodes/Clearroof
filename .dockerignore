@@ -1,0 +1,13 @@
+node_modules
+dist
+runs
+.env
+.env.*
+!.env.example
+.git
+.github
+data/reonic
+docs
+scripts
+*.log
+.DS_Store

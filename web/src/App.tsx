@@ -1,9 +1,22 @@
 import { useEffect, useState } from "react";
 import Setup from "./Setup";
 import VisitView from "./VisitView";
+import Login from "./Login";
+
+type Me = { authenticated: boolean; required: boolean; phone?: string };
 
 export default function App() {
   const [visitId, setVisitId] = useState<string | null>(() => new URLSearchParams(location.search).get("visit"));
+  const [me, setMe] = useState<Me | null>(null);
+
+  const checkAuth = () =>
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then(setMe, () => setMe({ authenticated: true, required: false }));
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
 
   useEffect(() => {
     const url = new URL(location.href);
@@ -12,6 +25,14 @@ export default function App() {
     history.replaceState(null, "", url);
   }, [visitId]);
 
+  const logout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setVisitId(null);
+    checkAuth();
+  };
+
+  const locked = me?.required && !me.authenticated;
+
   return (
     <div className="app">
       <header className="topbar">
@@ -19,13 +40,27 @@ export default function App() {
           <span className="logo">◆</span> ClearRoof
         </button>
         <span className="tagline">One visit is enough. · Site Visit Copilot for Reonic</span>
-        {visitId && (
+        {!locked && visitId && (
           <button className="btn ghost" onClick={() => setVisitId(null)}>
             + New visit
           </button>
         )}
+        {me?.required && me.authenticated && (
+          <>
+            {me.phone && <span className="who">🔒 {me.phone}</span>}
+            <button className="btn ghost" onClick={logout}>Sign out</button>
+          </>
+        )}
       </header>
-      {visitId ? <VisitView id={visitId} /> : <Setup onCreated={setVisitId} />}
+      {!me ? (
+        <div className="loading">Loading…</div>
+      ) : locked ? (
+        <Login onDone={checkAuth} />
+      ) : visitId ? (
+        <VisitView id={visitId} />
+      ) : (
+        <Setup onCreated={setVisitId} />
+      )}
     </div>
   );
 }
