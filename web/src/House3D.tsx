@@ -726,6 +726,25 @@ export default function House3D(props: {
             <span className="ic" style={{ background: STATUS_COLOR[st] }}>{sp.icon}</span>
             {sp.key === "roof" ? (roofKind === "clear" ? "Roof · choose material" : `Roof · ${ROOF_LOOK[roofKind].name}`) : sp.key === "pv" && pvBlocked ? "Solar (PV) blocked by asbestos" : sp.label}
             {open[sp.zone] > 0 && (sp.key === list.find((x) => x.zone === sp.zone)?.key) && <b className="cnt" style={{ background: STATUS_COLOR[st] }}>{open[sp.zone]}</b>}
+            {/* The zone's real photos, like in the 2D view (on the zone's main label only). */}
+            {sp.key === list.find((x) => x.zone === sp.zone)?.key && photosOf(sp.zone).length > 0 && (
+              <span className="h3d-thumbs">
+                {photosOf(sp.zone).slice(0, 3).map((f) => (
+                  <span
+                    key={f}
+                    role="button"
+                    tabIndex={0}
+                    className="h3d-thumb"
+                    title="Open photo"
+                    onClick={(e) => (e.stopPropagation(), onPhoto?.(f))}
+                    onKeyDown={(e) => e.key === "Enter" && (e.stopPropagation(), onPhoto?.(f))}
+                  >
+                    <img src={api.photoUrl(v.id, f)} alt="" loading="lazy" />
+                  </span>
+                ))}
+                {photosOf(sp.zone).length > 3 && <span className="h3d-more">+{photosOf(sp.zone).length - 3}</span>}
+              </span>
+            )}
           </button>
         );
       })}

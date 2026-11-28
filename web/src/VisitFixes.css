@@ -131,3 +131,9 @@ svg.house text.z-lbl { fill: #10203f; stroke: rgba(255, 255, 255, 0.92); stroke-
 @media (max-width: 640px) { .topnav .btn { padding: 6px 10px; font-size: 13px; } }
 .setup .custom > h2 { font-size: 24px; text-transform: none; letter-spacing: -0.01em; color: var(--ink, #0d1530); margin: 0 0 14px; }
 .mine-body { min-width: 0; } .mine-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 3D: the zone's real photos on its label, like the 2D view */
+.h3d-thumbs { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; }
+.h3d-thumb { width: 34px; height: 25px; border-radius: 5px; overflow: hidden; border: 1.5px solid rgba(255, 255, 255, 0.85); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); cursor: zoom-in; display: block; }
+.h3d-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.h3d-thumb:hover { transform: scale(1.6); transform-origin: center bottom; position: relative; z-index: 2; }
+.h3d-more { font-size: 10.5px; font-weight: 700; padding: 0 3px; }
