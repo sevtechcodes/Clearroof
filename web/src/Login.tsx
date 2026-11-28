@@ -117,11 +117,11 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
 
         <div className="auth-stats">
           <div>
-            <b>1–3 min</b>
+            <b>&lt; 1 min</b>
             <span>from visit to filled checklist</span>
           </div>
           <div>
-            <b>48 / 48</b>
+            <b>47–48 / 48</b>
             <span>checks on Reonic's real transcripts</span>
           </div>
           <div>

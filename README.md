@@ -8,10 +8,10 @@
 
 | | |
 |---|---|
-| ✅ **48 / 48** | checks on **Reonic's real checklist and 3 real transcripts**, with strict scoring ([Testing](#testing)) |
+| ✅ **47–48 / 48** | checks on **Reonic's real checklist and 3 real transcripts**, with strict scoring ([Testing](#testing)) |
 | 🔎 **100 %** | of answers carry evidence: a photo, a transcript quote, or a human correction |
 | 🧭 **5 steps** | photos → conversation → cross-check → deterministic validation → "why it matters", not one giant prompt ([Technical depth](#technical-depth)) |
-| ⏱ **1–3 min** | from photos and conversation to a filled checklist; corrections afterwards are instant |
+| ⏱ **< 1 min** | from photos and a 30-minute conversation to Reonic's full 78-item checklist (sections run in parallel); corrections afterwards are instant |
 
 **▶ Live demo:** [clearroof-852465351804.europe-west3.run.app](https://clearroof-852465351804.europe-west3.run.app). Sign in with any Google account; your visits are private to you.
 
@@ -178,12 +178,12 @@ npm run eval -- t2        # one case
 |---|---|---|
 | Reonic transcript 1 (gas boiler, 1959 house) | Homeowner says "beaver tails", consultant corrects to Frankfurt pans; pitch estimated 25°, drone measures 28°; two meters to merge; spelled-out meter number | **17 / 17** |
 | Reonic transcript 2 (oil heating, solar thermal) | Homeowner guesses the neighbour is "ten, twelve metres" away, consultant measures 7.40 m; forgotten balcony solar kit (800 W, 2024); no meter cabinet replacement | **17 / 17** |
-| Reonic transcript 3 (oil heating, terraced house) | Pitch "forty, I think", then 35° from the roofer's invoice; guessed 6 m, measured 3.60 m; EEBUS, module 1, no second meter | **14 / 14** |
+| Reonic transcript 3 (oil heating, terraced house) | Pitch "forty, I think", then 35° from the roofer's invoice; guessed 6 m, measured 3.60 m; EEBUS, module 1, no second meter | **13–14 / 14** |
 | [`case-01-asbestos-old-meter`](data/cases/case-01-asbestos-old-meter) | Asbestos roof; old meter cabinet the homeowner calls "fine"; hot water conflict; missing house connection box photo; blurry photo with a finger | 19–21 / 21 |
 | [`case-02-clean-modern-house`](data/cases/case-02-clean-modern-house) | **Control case:** modern house, sources agree. ClearRoof must **not** invent problems | 15–19 / 19 |
 | [`case-03-combi-boiler-bad-photos`](data/cases/case-03-combi-boiler-bad-photos) | Homeowner claims "a big tank", photo shows a combi boiler; meter cabinet photo too dark; heating photo ruined by a reflection; neighbour wall 3 m away | **14 / 14** |
 
-Model: `gemini-4-hydrogen`. Reonic's transcripts pass in every run. On the generated photo visits, results vary by a few checks between runs: the model sometimes marks a correct answer as "conflict" because the generated photos of one "house" are not fully consistent with each other.
+Model: `gemini-4-hydrogen`, about 55 s per Reonic visit. Reonic's transcripts score 47–48 of 48 across runs (the one borderline item is a correct "Not sure" that is sometimes left as "to check"). On the generated photo visits, results vary by a few checks between runs: the model sometimes marks a correct answer as "conflict" because the generated photos of one "house" are not fully consistent with each other.
 
 We also ran photo triage on all **48 example photos Reonic provided** (`scripts/triage-folder.ts`, 88 s). Every photo was assigned a sensible category. It caught:
 - old meter cabinets with screw-in fuses
@@ -389,7 +389,7 @@ Full report, including each Aikido finding, the fix and how we verified it: **[d
 
 ## Known limitations
 
-- **Speed.** A full Reonic visit (78 items, a 30-minute conversation) takes about 2–3 minutes. Corrections afterwards are instant, because they re-validate without calling the AI again.
+- **Speed.** A full Reonic visit (78 items, a 30-minute conversation) takes about 55 seconds, because checklist sections are extracted and cross-checked in parallel (it was ~2½ minutes as one call). Corrections afterwards are instant, because they re-validate without calling the AI again.
 - **LLM variance.** Borderline items can change between `conflict` and `to check` from run to run.
 - **Voice notes** are transcribed after recording (Gradium REST), not streamed live yet.
 - **Synthetic test photos.** Our test photos are AI-generated, so photos within one case are not always fully consistent. Reonic's example photos and transcripts are not from the same houses, so combining them produces conflicts that would not occur on a real visit.

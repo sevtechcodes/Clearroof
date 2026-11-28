@@ -165,7 +165,7 @@
       </ul>
     </div>
     <div style="display:flex;align-items:center">
-      <img class="shot" src="../images/review.png" alt="ClearRoof review screen" style="width:100%;height:600px;object-fit:cover;object-position:top">
+      <img class="shot" src="../images/review-3d.png" alt="ClearRoof review screen" style="width:100%;height:600px;object-fit:cover;object-position:top">
     </div>
   </div>
   <aside>This is the review screen. The house X-ray shows each area of the home, glowing by status. Every answer links to its source: a photo or the exact words in the transcript. Conflicts show both sides next to each other, and a correction from the consultant becomes ground truth: the checklist re-checks itself around it.</aside>
@@ -188,7 +188,7 @@
   <div class="grid g3" style="margin-top:28px">
     <div class="card"><h3>Gaps are flagged, not invented</h3><p class="muted">An answer survives only if step 4 can verify its evidence.</p></div>
     <div class="card"><h3>Seen ≠ heard</h3><p class="muted">Steps 1 and 2 are isolated, so a contradiction is detected, not blended away.</p></div>
-    <div class="card"><h3>Cheap corrections</h3><p class="muted">A correction or new photo re-runs only what changed. ~40 s for a full visit.</p></div>
+    <div class="card"><h3>Fast, and instant corrections</h3><p class="muted">Sections run in parallel: a full Reonic visit in under a minute. A correction re-validates in 0.1 s, no AI call.</p></div>
   </div>
   <div class="footer"><span>ClearRoof</span><span>5</span></div>
   <aside>Technically, this is five separate steps, each with one job and a stored, visible output. Photos and conversation are read in parallel and deliberately never see each other, so a contradiction is detected rather than blended away. Step 4 is plain code with no LLM: every quote must exist in the transcript, every option must be valid, and anything weak goes to a human. That's how we guarantee gaps are flagged and never invented.</aside>
@@ -197,7 +197,7 @@
 <!-- 6 · Demo -->
 <section class="slide">
   <div class="kicker">The demo visit · "Asbestos, old meter"</div>
-  <h2>6 photos, 15 segments, ~40 seconds later:</h2>
+  <h2>6 photos and a conversation, ~40 seconds later:</h2>
   <div class="grid g2" style="gap:16px 22px">
     <div class="card"><span class="pill p-bad">Risk</span><h3 style="margin-top:10px">Asbestos roof</h3><p class="muted">Corrugated fibre cement from 1978, with TRGS 519 sources attached.</p></div>
     <div class="card"><span class="pill p-warn">Conflict</span><h3 style="margin-top:10px">Meter cabinet "is fine"</h3><p class="muted">The photo shows a wooden board and screw-in fuses. Both sides shown.</p></div>
@@ -212,19 +212,20 @@
 <!-- 7 · Testing -->
 <section class="slide">
   <div class="kicker">How we know it works</div>
-  <h2>We built visits with known answers, and scored them.</h2>
+  <h2>Scored on Reonic's real data, with answers written first.</h2>
   <div class="grid" style="grid-template-columns:1.25fr 1fr;gap:34px">
     <div>
       <table>
         <tr><th>Test visit</th><th>What it tests</th><th>Result</th></tr>
-        <tr><td><b>Asbestos, old meter</b></td><td class="muted">Risks, two conflicts, missing photo, finger in photo</td><td><span class="pill p-ok">21 / 21</span></td></tr>
-        <tr><td><b>Clean modern house</b></td><td class="muted">Control case: must <b>not</b> invent problems</td><td><span class="pill p-ok">19 / 19</span></td></tr>
-        <tr><td><b>Combi boiler, bad photos</b></td><td class="muted">"Big tank" vs. combi boiler, dark and reflective photos</td><td><span class="pill p-ok">14 / 14</span></td></tr>
+        <tr><td><b>Reonic transcript 1</b></td><td class="muted">"Beaver tails" corrected to Frankfurt pans; drone measures 28°; spelled-out meter number</td><td><span class="pill p-ok">17 / 17</span></td></tr>
+        <tr><td><b>Reonic transcript 2</b></td><td class="muted">Guess "10–12 m", measured 7.40 m; forgotten balcony solar kit</td><td><span class="pill p-ok">17 / 17</span></td></tr>
+        <tr><td><b>Reonic transcript 3</b></td><td class="muted">Pitch from the roofer's invoice beats a guess; neighbour 3.60 m</td><td><span class="pill p-ok">13–14 / 14</span></td></tr>
+        <tr><td><b>Our photo visits</b></td><td class="muted">Asbestos, old meter, combi boiler, bad photos, and a control house that must <b>not</b> get invented problems</td><td><span class="pill p-ok">50–53 / 54</span></td></tr>
       </table>
-      <p class="muted" style="margin-top:16px;font-size:17px">Expected answers were written <b>before</b> running the pipeline. Plus: all 48 Reonic example photos triaged in 88 s, catching old fuses, fibre cement, existing PV and close neighbours.</p>
+      <p class="muted" style="margin-top:16px;font-size:17px">Reonic's 78-item checklist in its own format. <b>Strict scoring:</b> an answer only counts when it is right <i>and</i> shown as answered. Expected answers were written <b>before</b> running the pipeline.</p>
     </div>
     <div>
-      <div class="card" style="text-align:center;margin-bottom:16px"><div class="big">54 / 54</div><p class="muted" style="margin-top:6px">checks pass · <code>npm run eval</code></p></div>
+      <div class="card" style="text-align:center;margin-bottom:16px"><div class="big">47–48 / 48</div><p class="muted" style="margin-top:6px">checks on Reonic's real transcripts · <code>npm run eval</code></p></div>
       <div class="card">
         <h3>What testing taught us</h3>
         <ul class="clean" style="margin-top:6px"><li style="font-size:16px">A rule flagged a brand-new cabinet on "no replacement needed". <b>Fixed:</b> rules ignore negations.</li><li style="font-size:16px">Our own ground truth was wrong twice. ClearRoof was right.</li></ul>
@@ -232,7 +233,7 @@
     </div>
   </div>
   <div class="footer"><span>ClearRoof</span><span>7</span></div>
-  <aside>Reonic's data has no ground truth, so we built three complete visits with expected answers written before running anything. One is a control house where ClearRoof must not invent problems. 54 of 54 checks pass. Testing also found real bugs: a rule fired on "no replacement needed" and flagged a new meter cabinet. We fixed it. And twice our own expected answers were wrong, and ClearRoof was right.</aside>
+  <aside>We scored ClearRoof on Reonic's own checklist and their three real transcripts, with the right answers written down before running anything: 47 to 48 of 48 checks, with strict scoring, so a correct value that is still marked "to check" counts as a miss. The traps work: a homeowner's guess loses to the consultant's measurement, the roofer's invoice beats an estimate. For photos we built our own visits, including a control house where ClearRoof must not invent problems. Testing also found real bugs: a rule fired on "no replacement needed" and flagged a new meter cabinet. We fixed it. And twice our own expected answers were wrong, and ClearRoof was right.</aside>
 </section>
 
 <!-- 8 · Value -->
@@ -240,7 +241,7 @@
   <div class="kicker">Value for installers</div>
   <h2>Fewer second visits. Faster offers. Safer installs.</h2>
   <div class="grid g4" style="margin-bottom:26px">
-    <div class="card"><div class="big" style="font-size:48px">~40 s</div><p class="muted">photos + transcript to a filled checklist</p></div>
+    <div class="card"><div class="big" style="font-size:48px">&lt; 1 min</div><p class="muted">from photos and conversation to Reonic's full 78-item checklist</p></div>
     <div class="card"><div class="big" style="font-size:48px">100 %</div><p class="muted">of answers carry evidence: photo, quote or human</p></div>
     <div class="card"><div class="big" style="font-size:48px">On site</div><p class="muted">missing and blurry photos flagged before the consultant leaves</p></div>
     <div class="card"><div class="big" style="font-size:48px">Any</div><p class="muted">checklist built from Reonic's building blocks; nothing hard-coded</p></div>
