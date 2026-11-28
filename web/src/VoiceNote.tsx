@@ -4,8 +4,19 @@ import { useEffect, useRef, useState } from "react";
  * Record a short on-site voice note in the browser, convert it to 24 kHz mono WAV
  * (a format Gradium accepts from every browser), and hand it to onDone.
  */
-export default function VoiceNote({ disabled, onDone }: { disabled?: boolean; onDone: (wav: Blob) => Promise<void> }) {
-  const [state, setState] = useState<"idle" | "rec" | "sending">("idle");
+export default function VoiceNote({
+  disabled,
+  onDone,
+  label = "🎙 Voice note",
+  variant = "compact",
+}: {
+  disabled?: boolean;
+  onDone: (wav: Blob) => Promise<void>;
+  label?: string;
+  /** "panel": a full-width recorder card with a large timer and Discard / Pause / OK buttons. */
+  variant?: "compact" | "panel";
+}) {
+  const [state, setState] = useState<"idle" | "rec" | "paused" | "sending">("idle");
   const [secs, setSecs] = useState(0);
   const [levels, setLevels] = useState<number[]>(Array(24).fill(0.05));
   const rec = useRef<MediaRecorder | null>(null);
@@ -13,6 +24,7 @@ export default function VoiceNote({ disabled, onDone }: { disabled?: boolean; on
   const raf = useRef(0);
   const timer = useRef<number>(0);
   const stream = useRef<MediaStream | null>(null);
+  const discard = useRef(false);
 
   useEffect(() => () => stopAll(), []);
 
@@ -20,6 +32,28 @@ export default function VoiceNote({ disabled, onDone }: { disabled?: boolean; on
     cancelAnimationFrame(raf.current);
     clearInterval(timer.current);
     stream.current?.getTracks().forEach((t) => t.stop());
+  };
+
+  const startTimer = () => {
+    clearInterval(timer.current);
+    timer.current = window.setInterval(() => setSecs((x) => x + 1), 1000);
+  };
+
+  const pause = () => {
+    rec.current?.pause();
+    clearInterval(timer.current);
+    setState("paused");
+  };
+
+  const resume = () => {
+    rec.current?.resume();
+    startTimer();
+    setState("rec");
+  };
+
+  const cancel = () => {
+    discard.current = true;
+    rec.current?.stop();
   };
 
   const start = async () => {
@@ -38,11 +72,14 @@ export default function VoiceNote({ disabled, onDone }: { disabled?: boolean; on
       };
       tick();
       chunks.current = [];
+      discard.current = false;
       const r = new MediaRecorder(s);
       r.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
       r.onstop = async () => {
         stopAll();
         ctx.close();
+        setLevels(Array(24).fill(0.05));
+        if (discard.current) return setState("idle");
         setState("sending");
         try {
           const wav = await toWav(new Blob(chunks.current, { type: r.mimeType }));
@@ -55,30 +92,62 @@ export default function VoiceNote({ disabled, onDone }: { disabled?: boolean; on
       r.start();
       rec.current = r;
       setSecs(0);
-      timer.current = window.setInterval(() => setSecs((x) => x + 1), 1000);
+      startTimer();
       setState("rec");
     } catch (e) {
       alert("Microphone not available: " + (e as Error).message);
     }
   };
 
-  if (state === "rec")
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+
+  if (variant === "panel" && state !== "idle") {
+    const paused = state === "paused";
+    const sending = state === "sending";
     return (
-      <button className="voice rec" onClick={() => rec.current?.stop()} title="Stop and transcribe">
-        <span className="rec-dot" />
-        <span className="wave">{levels.map((l, i) => <i key={i} style={{ height: `${Math.round(l * 100)}%` }} />)}</span>
-        <span className="mono">{String(Math.floor(secs / 60)).padStart(1, "0")}:{String(secs % 60).padStart(2, "0")}</span>
-        <b>Stop</b>
-      </button>
+      <div className={"recorder" + (paused ? " paused" : "") + (sending ? " sending" : "")}>
+        <div className="rc-top">
+          <span className="rec-dot" />
+          <span className="rc-label">{sending ? "Transcribing and saving…" : paused ? "Paused" : "Recording"}</span>
+          <span className="rc-clock">{clock}</span>
+        </div>
+        <div className="rc-wave">
+          {levels.map((l, i) => <i key={i} style={{ height: `${Math.round((paused || sending ? 0.06 : l) * 100)}%` }} />)}
+        </div>
+        {sending ? (
+          <div className="rc-sending"><span className="spinner" /> Turning speech into text with Gradium</div>
+        ) : (
+          <div className="rc-actions">
+            <button className="rc-btn" onClick={cancel} title="Throw this recording away">✕ Discard</button>
+            <button className="rc-btn" onClick={paused ? resume : pause}>{paused ? "▶ Resume" : "❚❚ Pause"}</button>
+            <button className="rc-btn ok" onClick={() => rec.current?.stop()} title="Finish, transcribe and save">✓ OK</button>
+          </div>
+        )}
+      </div>
     );
+  }
+
+  if (state === "rec" || state === "paused") {
+    const paused = state === "paused";
+    return (
+      <div className={"voice rec" + (paused ? " paused" : "")}>
+        <span className="rec-dot" />
+        <span className="wave">{levels.map((l, i) => <i key={i} style={{ height: `${Math.round((paused ? 0.06 : l) * 100)}%` }} />)}</span>
+        <span className="mono">{paused ? "Paused " : ""}{clock}</span>
+        <button className="rec-btn" onClick={paused ? resume : pause} title={paused ? "Resume recording" : "Pause recording"}>{paused ? "▶ Resume" : "❚❚ Pause"}</button>
+        <button className="rec-btn" onClick={cancel} title="Throw this recording away">✕ Discard</button>
+        <button className="rec-btn stop" onClick={() => rec.current?.stop()} title="Stop and transcribe">■ Stop</button>
+      </div>
+    );
+  }
   return (
     <button className="voice" disabled={disabled || state === "sending"} onClick={start} title="Record a voice note (transcribed with Gradium)">
-      {state === "sending" ? <><span className="spinner dark" /> Transcribing…</> : <>🎙 Voice note</>}
+      {state === "sending" ? <><span className="spinner dark" /> Transcribing…</> : <>{label}</>}
     </button>
   );
 }
 
-async function toWav(blob: Blob, rate = 24000): Promise<Blob> {
+export async function toWav(blob: Blob, rate = 24000): Promise<Blob> {
   const ctx = new AudioContext({ sampleRate: rate });
   const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
   ctx.close();

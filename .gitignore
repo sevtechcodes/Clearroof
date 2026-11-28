@@ -2,6 +2,7 @@ node_modules
 dist
 .env
 runs/
+conversations/
 .DS_Store
 data/cases/*/last-result.json
 

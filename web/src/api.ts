@@ -66,6 +66,15 @@ export interface DrawingInfo {
   ms?: number;
 }
 
+export interface SavedConversation {
+  name: string;
+  source: "paste" | "recording" | "upload";
+  media?: string;
+  createdAt: string;
+  segments: number;
+  preview: string;
+}
+
 export interface Samples {
   checklists: string[];
   transcripts: string[];
@@ -92,6 +101,14 @@ export const api = {
     }).then((r) => j(r)),
   voice: (id: string, wav: Blob) =>
     fetch(`/api/visits/${id}/voice`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav }).then((r) => j<{ text: string; segment: number }>(r)),
+  transcribe: (wav: Blob, name: string, source: "recording" | "upload") =>
+    fetch(`/api/transcribe?name=${encodeURIComponent(name)}&source=${source}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav }).then((r) =>
+      j<{ text: string; conversation: { name: string } }>(r),
+    ),
+  conversations: () => fetch("/api/conversations").then((r) => j<SavedConversation[]>(r)),
+  saveConversation: (name: string, text: string) =>
+    fetch("/api/conversations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text }) }).then((r) => j<{ name: string }>(r)),
+  deleteConversation: (name: string) => fetch(`/api/conversations/${encodeURIComponent(name)}`, { method: "DELETE" }).then((r) => j(r)),
   features: () => fetch("/api/features").then((r) => j<{ voice: boolean; research: boolean; model: string }>(r)),
   rerun: (id: string) => fetch(`/api/visits/${id}/rerun`, { method: "POST" }).then((r) => j(r)),
   drawing: (id: string, file: string, retry = false) =>

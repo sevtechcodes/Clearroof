@@ -1,6 +1,7 @@
 node_modules
 dist
 runs
+conversations
 .env
 .env.*
 !.env.example

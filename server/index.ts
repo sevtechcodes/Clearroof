@@ -10,7 +10,8 @@ import crypto from "node:crypto";
 import { normalizeChecklist } from "./checklist.js";
 import { normalizeTranscript } from "./transcript.js";
 import { getVisit, saveVisit, syncSampleData, visitDir } from "./store.js";
-import { authRouter, requireAuth, visitOwnership } from "./auth.js";
+import { authRouter, requireAuth, userOf, visitOwnership } from "./auth.js";
+import { conversationText, deleteConversation, listConversations, readConversation, saveConversation, validName } from "./conversations.js";
 import { runPipeline } from "./pipeline/run.js";
 import { Photo, Visit } from "./types.js";
 import { transcribe } from "./voice.js";
@@ -172,7 +173,11 @@ app.post("/api/visits", aiLimiter, upload.fields([{ name: "photos" }, { name: "c
 
     let transcriptRaw = body.transcriptText ?? "";
     if (files.transcriptFile?.[0]) transcriptRaw = files.transcriptFile[0].buffer.toString("utf8");
-    else if (body.transcript) transcriptRaw = await fs.readFile(safeData(body.transcript), "utf8");
+    else if (body.conversation) {
+      const c = validName(body.conversation) ? await readConversation(userOf(req), body.conversation) : null;
+      if (!c) return res.status(400).json({ error: "That saved conversation was not found." });
+      transcriptRaw = conversationText(c);
+    } else if (body.transcript) transcriptRaw = await fs.readFile(safeData(body.transcript), "utf8");
 
     const checklist = normalizeChecklist(checklistRaw, checklistName);
     if (!checklist.items.length) return res.status(400).json({ error: "No checklist items found in that file." });
@@ -237,6 +242,46 @@ app.patch("/api/visits/:id/items/:itemId", aiLimiter, async (req, res) => {
   else v.overrides[itemId] = { value, note };
   runPipeline(v, { reextract: false });
   res.json({ ok: true });
+});
+
+/* ---------- saved conversations (per person, shown in the Conversation dropdown) ---------- */
+
+app.get("/api/conversations", async (req, res) => res.json(await listConversations(userOf(req))));
+
+/** Save pasted text as a conversation JSON. */
+app.post("/api/conversations", async (req, res) => {
+  const { name, text } = (req.body ?? {}) as { name?: string; text?: string };
+  if (typeof text !== "string" || !text.trim()) return res.status(400).json({ error: "Nothing to save: the conversation is empty." });
+  if (text.length > 500_000) return res.status(413).json({ error: "That conversation is too long to save." });
+  try {
+    res.json(await saveConversation(userOf(req), { name: String(name || "pasted-conversation"), source: "paste", text }));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+
+app.delete("/api/conversations/:name", async (req, res) => {
+  if (!validName(req.params.name)) return res.status(400).json({ error: "Invalid name" });
+  await deleteConversation(userOf(req), req.params.name);
+  res.json({ ok: true });
+});
+
+/**
+ * Speech-to-text for the new-visit form: a browser recording or an uploaded audio/video file (sent as WAV).
+ * The text is saved as a conversation named after the media file, e.g. interview.m4a -> interview.json.
+ */
+app.post("/api/transcribe", aiLimiter, express.raw({ type: ["audio/*", "application/octet-stream"], limit: "60mb" }), async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "No audio received" });
+  const media = String(req.query.name ?? "recording").slice(0, 200);
+  const source = req.query.source === "upload" ? "upload" : "recording";
+  try {
+    const text = await transcribe(req.body, String(req.headers["content-type"] ?? "audio/wav"), String(req.query.lang ?? "en"), 300_000);
+    if (!text) return res.status(422).json({ error: "No speech recognised in that recording." });
+    const conversation = await saveConversation(userOf(req), { name: media, source, media, text: `Speaker: ${text}` });
+    res.json({ text, conversation });
+  } catch (err) {
+    res.status(502).json({ error: (err as Error).message });
+  }
 });
 
 /** On-site voice note (Gradium STT): transcribe, append to the conversation, re-run. */

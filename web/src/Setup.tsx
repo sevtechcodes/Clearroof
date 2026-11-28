@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { api, Samples } from "./api";
+import { useEffect, useState } from "react";
+import { api, Samples, SavedConversation } from "./api";
 import HouseMap from "./HouseMap";
+import VoiceNote, { toWav } from "./VoiceNote";
+import Camera from "./Camera";
 
 const caseTitle = (c: string) =>
   c.split("/").pop()!.replace(/^case-\d+-?/, "").replace(/-/g, " ").replace(/^\w/, (m) => m.toUpperCase()) || c;
@@ -9,21 +11,29 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
   const [samples, setSamples] = useState<Samples | null>(null);
   const [checklist, setChecklist] = useState("");
   const [checklistFile, setChecklistFile] = useState<File | null>(null);
-  const [transcript, setTranscript] = useState("");
+  const [conv, setConv] = useState(""); // "" | "sample:<path in data/>" | "saved:<name>.json"
+  const [saved, setSaved] = useState<SavedConversation[]>([]);
   const [transcriptText, setTranscriptText] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [uploads, setUploads] = useState<File[]>([]);
   const [busy, setBusy] = useState<string | false>(false);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [libOpen, setLibOpen] = useState(false);
+  const [camOpen, setCamOpen] = useState(false);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [media, setMedia] = useState<{ id: number; name: string; state: "working" | "done" | "error"; savedAs?: string }[]>([]);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     api.samples().then((s) => {
       setSamples(s);
       if (s.checklists[0]) setChecklist(s.checklists[0]);
     }, (e) => setError(e.message));
+    refreshSaved();
   }, []);
+
+  const refreshSaved = () => api.conversations().then(setSaved, () => {});
 
   const caseFiles = (c: string) => ({
     checklist: samples!.checklists.find((x) => x.startsWith(c + "/")) ?? "",
@@ -52,12 +62,33 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
     start(fd, c);
   };
 
-  const submit = () => {
+  const stamp = () => new Date().toISOString().slice(0, 16).replace("T", "-").replace(":", "");
+
+  /** Save the pasted text as a conversation JSON, select it in the dropdown and clear the box. */
+  const savePasted = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      const c = await api.saveConversation(`pasted-${stamp()}`, transcriptText);
+      await refreshSaved();
+      setConv("saved:" + c.name);
+      setTranscriptText("");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submit = async () => {
     const fd = new FormData();
     if (checklistFile) fd.append("checklistFile", checklistFile);
     else fd.append("checklist", checklist);
-    if (transcriptText.trim()) fd.append("transcriptText", transcriptText);
-    else if (transcript) fd.append("transcript", transcript);
+    if (transcriptText.trim()) {
+      fd.append("transcriptText", transcriptText);
+      api.saveConversation(`pasted-${stamp()}`, transcriptText).then(refreshSaved, () => {}); // keep a copy in the list
+    } else if (conv.startsWith("saved:")) fd.append("conversation", conv.slice(6));
+    else if (conv.startsWith("sample:")) fd.append("transcript", conv.slice(7));
     fd.append("sampleImages", JSON.stringify([...picked]));
     uploads.forEach((f) => fd.append("photos", f));
     start(fd, "custom");
@@ -68,6 +99,46 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
     setUploads((u) => [...u, ...imgs]);
   };
 
+  /**
+   * Transcribe a recording / uploaded file. The server saves the text as <media name>.json; it then
+   * appears in the dropdown and is selected. Each file gets a row in the card's list.
+   */
+  const withMedia = async (name: string, source: "recording" | "upload", work: () => Promise<Blob>) => {
+    const id = Date.now() + Math.random();
+    setMedia((m) => [...m, { id, name, state: "working" }]);
+    const mark = (state: "done" | "error", savedAs?: string) => setMedia((m) => m.map((x) => (x.id === id ? { ...x, state, savedAs } : x)));
+    setError("");
+    try {
+      const r = await api.transcribe(await work(), name, source);
+      await refreshSaved();
+      setConv("saved:" + r.conversation.name);
+      mark("done", r.conversation.name);
+    } catch (e) {
+      setError((e as Error).message);
+      mark("error");
+    }
+  };
+
+  const transcribeWav = (wav: Blob) => withMedia(`recording-${stamp()}`, "recording", async () => wav);
+
+  const transcribeFile = async (file: File | undefined) => {
+    if (!file) return;
+    setMediaBusy(true);
+    await withMedia(file.name, "upload", () =>
+      toWav(file).catch(() => {
+        throw new Error(`Couldn't read the audio track of ${file.name}. Try an MP3, M4A, WAV, MP4 or WebM file.`);
+      }),
+    );
+    setMediaBusy(false);
+  };
+
+  const removeSaved = async (name: string) => {
+    if (!confirm(`Delete ${name} from your conversations?`)) return;
+    await api.deleteConversation(name).catch((e) => setError(e.message));
+    if (conv === "saved:" + name) setConv("");
+    refreshSaved();
+  };
+
   const toggle = (img: string) =>
     setPicked((p) => {
       const n = new Set(p);
@@ -76,7 +147,9 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
     });
 
   const photoCount = picked.size + uploads.length;
-  const hasConversation = !!(transcript || transcriptText.trim());
+  const hasConversation = !!(conv || transcriptText.trim());
+  const selectedSaved = conv.startsWith("saved:") ? saved.find((c) => c.name === conv.slice(6)) : undefined;
+  const srcIcon = (c: SavedConversation) => (c.source === "recording" ? "🎙" : c.source === "upload" ? "🎬" : "📝");
 
   return (
     <main className="setup">
@@ -132,7 +205,7 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
               {!samples?.checklists.length && <option value="">No checklists in data/ yet</option>}
             </select>
             <label className="file-link">
-              {checklistFile ? `✓ ${checklistFile.name}` : "or upload a checklist JSON"}
+              {checklistFile ? `✓ ${checklistFile.name}` : "Upload a checklist"}
               <input hidden type="file" accept=".json" onChange={(e) => setChecklistFile(e.target.files?.[0] ?? null)} />
             </label>
           </div>
@@ -140,11 +213,59 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
           <div className="card">
             <div className="step-n">2</div>
             <h3>Conversation</h3>
-            <select value={transcript} onChange={(e) => setTranscript(e.target.value)}>
+            <select value={conv} onChange={(e) => setConv(e.target.value)} disabled={!!transcriptText.trim()}>
               <option value="">— none —</option>
-              {samples?.transcripts.map((t) => <option key={t} value={t}>{t}</option>)}
+              {saved.length > 0 && (
+                <optgroup label="My conversations">
+                  {saved.map((c) => (
+                    <option key={c.name} value={"saved:" + c.name}>
+                      {srcIcon(c)} {c.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {!!samples?.transcripts.length && (
+                <optgroup label="Samples">
+                  {samples.transcripts.map((t) => <option key={t} value={"sample:" + t}>{t}</option>)}
+                </optgroup>
+              )}
             </select>
+            {selectedSaved && !transcriptText.trim() && (
+              <div className="conv-preview">
+                <div className="cp-head">
+                  <b>{srcIcon(selectedSaved)} {selectedSaved.name}</b>
+                  <span className="muted">{selectedSaved.segments} line{selectedSaved.segments === 1 ? "" : "s"}{selectedSaved.media ? ` · from ${selectedSaved.media}` : ""}</span>
+                  <button className="fl-x" title="Delete this saved conversation" onClick={() => removeSaved(selectedSaved.name)}>🗑</button>
+                </div>
+                <div className="cp-text">{selectedSaved.preview}</div>
+              </div>
+            )}
             <textarea placeholder={"…or paste it here\nConsultant: How do you heat your water?\nHomeowner: …"} value={transcriptText} onChange={(e) => setTranscriptText(e.target.value)} rows={3} />
+            {transcriptText.trim() && (
+              <div className="conv-actions">
+                <button className="btn sm" disabled={saving} onClick={savePasted}>{saving ? "Saving…" : "💾 Save to my conversations"}</button>
+                <button className="btn ghost sm" onClick={() => setTranscriptText("")}>Clear</button>
+              </div>
+            )}
+            <div className="conv-actions">
+              <label className={"btn sm" + (mediaBusy ? " disabled" : "")}>
+                {mediaBusy ? <><span className="spinner dark" /> Transcribing…</> : "⬆ Upload audio / video"}
+                <input hidden type="file" accept="audio/*,video/*" disabled={mediaBusy} onChange={(e) => (transcribeFile(e.target.files?.[0]), (e.target.value = ""))} />
+              </label>
+              <VoiceNote variant="panel" label="🎙 Record" disabled={mediaBusy} onDone={transcribeWav} />
+            </div>
+            {media.length > 0 && (
+              <ul className="file-list">
+                {media.map((m) => (
+                  <li key={m.id} className={m.state}>
+                    <span className="fl-icon">{m.state === "working" ? <span className="spinner dark" /> : m.state === "done" ? "✓" : "✕"}</span>
+                    <span className="fl-name" title={m.name}>{m.name}</span>
+                    <span className="fl-state">{m.state === "working" ? "transcribing…" : m.state === "done" ? `saved as ${m.savedAs}` : "failed"}</span>
+                    {m.state !== "working" && <button className="fl-x" title="Remove from list" onClick={() => setMedia((x) => x.filter((y) => y.id !== m.id))}>×</button>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div
@@ -152,36 +273,58 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
             onDragOver={(e) => (e.preventDefault(), setDrag(true))}
             onDragLeave={() => setDrag(false)}
             onDrop={(e) => (e.preventDefault(), setDrag(false), addFiles(e.dataTransfer.files))}
-            onClick={() => fileInput.current?.click()}
           >
             <div className="step-n">3</div>
             <h3>Photos</h3>
             <div className="drop-icon">⇪</div>
-            <div className="sm">Drop photos here or click to browse</div>
+            <div className="sm">Drop photos here, or</div>
+            <div className="photo-actions">
+              <button className="btn sm" onClick={() => setCamOpen(true)}>📷 Take photo</button>
+              <button className="btn sm" disabled={!samples?.images.length} onClick={() => setLibOpen(true)}>🖼 Browse photos</button>
+            </div>
             <div className="muted sm">Any order, any quality: the copilot sorts them.</div>
-            {uploads.length > 0 && <div className="chip filled">{uploads.length} uploaded</div>}
-            <input ref={fileInput} hidden type="file" accept="image/*" multiple onChange={(e) => addFiles(e.target.files)} />
+            {photoCount > 0 && (
+              <ul className="file-list" onClick={(e) => e.stopPropagation()}>
+                {uploads.map((f, i) => (
+                  <li key={"u" + i} className="done">
+                    <span className="fl-icon">{f.name.startsWith("camera-") ? "📷" : "⬆"}</span>
+                    <span className="fl-name" title={f.name}>{f.name}</span>
+                    <button className="fl-x" title="Remove" onClick={() => setUploads((u) => u.filter((_, j) => j !== i))}>×</button>
+                  </li>
+                ))}
+                {[...picked].map((img) => (
+                  <li key={img} className="done">
+                    <span className="fl-icon">🖼</span>
+                    <span className="fl-name" title={img}>{img.split("/").pop()}</span>
+                    <button className="fl-x" title="Remove" onClick={() => toggle(img)}>×</button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
 
-        {!!samples?.images.length && (
-          <details className="library">
-            <summary>
-              Or pick from the photo library <span className="muted">({picked.size} selected of {samples.images.length})</span>
-            </summary>
-            <div className="row lib-actions">
-              <button className="btn ghost sm" onClick={() => setPicked(new Set(samples.images))}>Select all</button>
-              <button className="btn ghost sm" onClick={() => setPicked(new Set())}>Clear</button>
+        {camOpen && <Camera onShot={(f) => setUploads((u) => [...u, f])} onClose={() => setCamOpen(false)} />}
+
+        {libOpen && samples && (
+          <div className="lb" onClick={() => setLibOpen(false)}>
+            <div className="lib-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="row lib-head">
+                <h3>Sample photo library <span className="muted">({picked.size} selected of {samples.images.length})</span></h3>
+                <button className="btn ghost sm" onClick={() => setPicked(new Set(samples.images))}>Select all</button>
+                <button className="btn ghost sm" onClick={() => setPicked(new Set())}>Clear</button>
+                <button className="btn primary sm" onClick={() => setLibOpen(false)}>Done</button>
+              </div>
+              <div className="thumbs">
+                {samples.images.map((img) => (
+                  <button key={img} className={"thumb" + (picked.has(img) ? " on" : "")} onClick={() => toggle(img)} title={img}>
+                    <img src={api.dataUrl(img)} loading="lazy" />
+                    <span>{img.split("/").pop()}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="thumbs">
-              {samples.images.map((img) => (
-                <button key={img} className={"thumb" + (picked.has(img) ? " on" : "")} onClick={() => toggle(img)} title={img}>
-                  <img src={api.dataUrl(img)} loading="lazy" />
-                  <span>{img.split("/").pop()}</span>
-                </button>
-              ))}
-            </div>
-          </details>
+          </div>
         )}
 
         <div className="actions">
