@@ -1,5 +1,6 @@
 import "./Login.css";
-import { useEffect, useRef, useState } from "react";
+import { ReactElement, useEffect, useRef, useState } from "react";
+import HouseMap from "./HouseMap";
 
 /** Minimal typing for Google Identity Services (https://accounts.google.com/gsi/client). */
 type GoogleId = {
@@ -27,6 +28,16 @@ function loadGsi(): Promise<GoogleId> {
     document.head.appendChild(s);
   });
 }
+
+/* Line icons (24px grid, stroke = currentColor) */
+const Icon = {
+  lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />,
+};
+const I = ({ d }: { d: ReactElement }) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {d}
+  </svg>
+);
 
 /** Sign in with Google. Every visit then belongs to the person who created it. */
 export default function Login({ onDone, clientId }: { onDone: () => void; clientId: string }) {
@@ -61,7 +72,15 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
             }
           },
         });
-        g.accounts.id.renderButton(button.current, { theme: "filled_blue", size: "large", shape: "pill", text: "signin_with", width: 300 });
+        g.accounts.id.renderButton(button.current, {
+          theme: "outline",
+          size: "large",
+          shape: "rectangular",
+          text: "continue_with",
+          logo_alignment: "left",
+          width: 340,
+          locale: "en",
+        });
       },
       (e) => setError((e as Error).message),
     );
@@ -71,27 +90,74 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
   }, [clientId]);
 
   return (
-    <main className="login">
-      <div className="login-card">
-        <div className="login-brand">
-          <span className="logo">◆</span> ClearRoof
+    <main className="auth">
+      {/* ---------- story ---------- */}
+      <section className="auth-story">
+        <div className="auth-brand">
+          <span className="auth-logo">◆</span>
+          <span>ClearRoof</span>
+          <span className="auth-pill">Site Visit Copilot</span>
         </div>
-        <h1>Sign in</h1>
-        <p className="muted">
-          ClearRoof works with photos and conversations from customers' homes. Sign in with your Google account: your site visits
-          are private to you, nobody else can open them.
-        </p>
-        {error && <div className="alert">{error}</div>}
-        <div className="gsi-wrap">
-          <div ref={button} />
-          {busy && <div className="muted sm">Signing in…</div>}
+
+        <div className="auth-copy">
+          <h1>
+            One visit
+            <br />
+            <em>is enough.</em>
+          </h1>
         </div>
-        <ul className="login-points">
-          <li>🔒 Your visits are visible only to you</li>
-          <li>🗂 Photos and checklists stored privately in Google Cloud (EU, Frankfurt)</li>
-          <li>👤 We only read your name and email from Google</li>
-        </ul>
-      </div>
+
+        <div className="auth-house">
+          <HouseMap />
+        </div>
+
+        <div className="auth-stats">
+          <div>
+            <b>~40 s</b>
+            <span>photos to checklist</span>
+          </div>
+          <div>
+            <b>48 / 48</b>
+            <span>checks on Reonic's real transcripts</span>
+          </div>
+          <div>
+            <b>100 %</b>
+            <span>answers with evidence</span>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- sign in ---------- */}
+      <section className="auth-panel">
+        <div className="auth-card">
+          <h2>Sign in to ClearRoof</h2>
+          <p className="auth-sub">Continue with your Google account.</p>
+
+          {error && (
+            <div className="auth-error" role="alert">
+              {error}
+            </div>
+          )}
+
+          <div className="auth-gsi">
+            <div ref={button} />
+            {busy && (
+              <div className="auth-busy">
+                <span className="auth-spin" /> Signing you in…
+              </div>
+            )}
+          </div>
+
+          <p className="auth-legal">
+            <I d={Icon.lock} /> Your visits are private to you, stored in the EU. <a href="/privacy.html">Privacy</a>
+          </p>
+        </div>
+
+        <footer className="auth-foot">
+          <span>Big Berlin Hack 2026 · Reonic track</span>
+          <a href="https://github.com/sevtechcodes/Clearroof" target="_blank" rel="noreferrer">GitHub</a>
+        </footer>
+      </section>
     </main>
   );
 }

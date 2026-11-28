@@ -33,6 +33,9 @@ export default function App() {
 
   const locked = me?.required && !me.authenticated;
 
+  // The sign-in page is a full-screen layout with its own branding.
+  if (me && locked) return <Login onDone={checkAuth} clientId={me.clientId ?? ""} />;
+
   return (
     <div className="app">
       <header className="topbar">
