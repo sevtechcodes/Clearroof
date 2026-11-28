@@ -5,9 +5,9 @@ import VoiceInterview from "./VoiceInterview";
 import { PhotoLibrary } from "./PhotoLibrary";
 
 /**
- * "To complete this record": everything the visit still lacks, grouped into
- * photos to take, questions for the homeowner and answers to confirm, plus a
- * demo email to send the list on. Proof of concept: no email is ever sent.
+ * "Fill the gaps": everything the visit still lacks, grouped into photos to take,
+ * questions for the homeowner and answers to confirm, plus an email that opens in
+ * the user's own email app.
  */
 
 type R = ItemResult & { ask?: string; hidden?: boolean };
@@ -60,6 +60,16 @@ function composeEmail(v: Visit, list: FollowUpList, who: Who) {
       list.questions.forEach((q) => lines.push(`  • ${q.text}`));
       lines.push("");
     }
+    if (list.confirm.length) {
+      lines.push("Please confirm (we were not sure we understood correctly):");
+      list.confirm.forEach((c) => {
+        const r = v.result?.items[c.itemId];
+        const val = r && r.value != null && r.value !== "" && !(Array.isArray(r.value) && !r.value.length) ? (Array.isArray(r.value) ? r.value.join(", ") : String(r.value)) : "";
+        const q = c.text.trim().replace(/[:.]$/, "");
+        lines.push(`  • ${/\?$/.test(q) ? q : q + "?"}${val ? ` We noted: ${val}. Is that right?` : ""}`);
+      });
+      lines.push("");
+    }
     lines.push("Simply reply to this email with the photos and answers.", "", "Kind regards,", "Your installation team");
   } else {
     lines.push("Hi,", "", `the site visit record${place} is not complete yet. Please follow up before planning starts:`, "");
@@ -74,7 +84,7 @@ function composeEmail(v: Visit, list: FollowUpList, who: Who) {
     sec("Answers to confirm", list.confirm);
     lines.push("Sent from ClearRoof");
   }
-  const n = who === "homeowner" ? list.photos.length + list.questions.length : total(list);
+  const n = total(list);
   const subject = who === "homeowner" ? `A few details to finish your plan${place}` : `Site visit${place}: ${n} item${n === 1 ? "" : "s"} to complete`;
   return { subject, body: lines.join("\n"), n };
 }
@@ -177,7 +187,7 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
             ))}
           </div>
           <div className="muted sm">
-            {who === "homeowner" ? "Photos and questions only, in plain words. Internal checks stay out." : "The full list, including answers to confirm."}
+            {who === "homeowner" ? "Photos, questions and answers to confirm, in plain words." : "The full list with internal notes, for a colleague."}
           </div>
           {who === "homeowner" && draft.n === 0 ? (
             <p className="muted">Nothing to ask the homeowner: only internal checks are left. Switch to the consultant.</p>
