@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { houseRoutes, STATE_COLOR } from "./houseRoutes";
+import RouteLegend from "./RouteLegend";
 import { FRONT_WINDOWS, Zone, ZONES, zoneOfItem, zoneOfPhoto, zoneStatus } from "./HouseMap";
 import { api, Visit } from "./api";
 
@@ -227,6 +229,8 @@ interface Built {
   roofLines: THREE.LineSegments[];
   pvMat: THREE.MeshStandardMaterial;
   flows: { curve: THREE.CatmullRomCurve3; dots: THREE.Mesh[]; speed: number }[];
+  /** Ring where the heat pump pipes go through the wall; its colour follows the checklist. */
+  penetration: THREE.MeshBasicMaterial;
   upper: THREE.Group;
 }
 
@@ -401,7 +405,7 @@ function buildScene(f: Facts, status: Record<Zone, string>, list: Spot[]): Built
   // Energy flows: roof -> inverter -> meter; heat pump -> boiler room.
   const flow = (pts: [number, number, number][], color: string, speed: number) => {
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, "catmullrom", 0.1);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.035, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35 }));
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.06, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 }));
     scene.add(tube);
     const dots = Array.from({ length: 7 }, () => {
       const d = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), new THREE.MeshBasicMaterial({ color }));
@@ -413,8 +417,18 @@ function buildScene(f: Facts, status: Record<Zone, string>, list: Spot[]): Built
   if (!f.asbestos) flow([[4.2, EAVE + 0.4, D / 2 + 0.3], [W / 2 + 0.15, EAVE, D / 2 - 0.4], [W / 2 + 0.15, 0.2, -1], [W / 2 - 0.3, -0.6, -D / 2 + 0.6], [-2.2, -0.8, -D / 2 + 0.35]], "#ffc53d", 0.12);
   flow([[-2.2, -1.3, -D / 2 + 0.3], [-3.0, -1.5, -D / 2 + 0.3], [-3.6, -1.3, -D / 2 + 0.3]], "#ffc53d", 0.25);
   flow([[6.9, 0.45, 0.5], [W / 2 + 0.2, 0.2, -1.5], [W / 2 - 0.3, -0.5, -D / 2 + 0.6], [2.8, -0.9, -D / 2 + 0.55]], "#5ad1ff", 0.1);
+  // hot water: boiler -> tank
+  if (f.tank && !f.combi) flow([[2.45, -1.0, -D / 2 + 0.55], [2.1, -1.4, -D / 2 + 0.6], [1.98, -1.7, -D / 2 + 0.6]], "#ff8a5c", 0.2);
+  // wall penetration of the heat pump pipes on the east wall
+  const penetration = new THREE.MeshBasicMaterial({ color: "#7b86b8" });
+  const pen = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 10, 32), penetration);
+  pen.rotation.y = Math.PI / 2;
+  pen.position.set(W / 2 + 0.03, 0.2, -1.5);
+  pen.userData.spot = "hp";
+  pickables.push(pen);
+  scene.add(pen);
 
-  return { scene, walls, pickables, glow, ring: ringMat, roofPlanes, roofLines, pvMat, flows, upper };
+  return { scene, walls, pickables, glow, ring: ringMat, roofPlanes, roofLines, pvMat, flows, upper, penetration };
 }
 
 /* ---------- camera presets ---------- */
@@ -464,6 +478,9 @@ export default function House3D(props: {
     return s;
   }, [v, items, results]);
   const list = useMemo(() => spots(facts), [facts]);
+  const routes = useMemo(() => houseRoutes(v, facts), [v, facts]);
+  const routesRef = useRef(routes);
+  routesRef.current = routes;
   // Rebuild only when the house itself changes. Status colours and the roof update in place.
   const sceneKey = JSON.stringify(facts);
   const statusRef = useRef(status);
@@ -514,7 +531,7 @@ export default function House3D(props: {
     const built = buildScene(facts, status, list);
     wallsRef.current = built.walls;
     builtRef.current = built;
-    const { scene, pickables, glow, ring, flows, upper } = built;
+    const { scene, pickables, glow, ring, flows, upper, penetration } = built;
 
     // camera flights
     let flight: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; t0: number } | null = null;
@@ -578,6 +595,7 @@ export default function House3D(props: {
         gl.mat.emissiveIntensity = st !== "filled" && st !== "none" ? 0.25 + 0.65 * s : 0.3;
       }
       ring.color.set(STATUS_COLOR[statusRef.current.hp] ?? STATUS_COLOR.none);
+      penetration.color.set(STATE_COLOR[routesRef.current.penetration.state] ?? STATE_COLOR.none);
       camRef.current = { pos: camera.position.clone(), target: controls.target.clone() };
       for (const fl of flows) fl.dots.forEach((d, i) => d.position.copy(fl.curve.getPointAt(((now / 1000) * fl.speed + i / fl.dots.length) % 1)));
       const hp = pickables.find((o) => o.userData.fan)?.userData.fan as THREE.Object3D | undefined;
@@ -691,6 +709,7 @@ export default function House3D(props: {
         <button className={cut ? "on" : ""} onClick={() => (setCut(true), fly.current(VIEWS.basement))}>Basement</button>
         <button className={xray ? "on" : ""} onClick={() => setXray((x) => !x)}>◌ X-ray</button>
       </div>
+      <RouteLegend routes={routes} active={active} onZone={onZone} />
       {hint && <div className="h3d-hint">Drag to rotate · scroll to zoom · click an installation</div>}
 
       {active && (

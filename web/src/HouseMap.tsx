@@ -1,6 +1,7 @@
 import { Item, ItemResult, Status, Visit } from "./api";
 import "./VisitFixes.css";
 import { houseFacts } from "./houseFacts";
+import { houseRoutes, Route, STATE_COLOR } from "./houseRoutes";
 
 /** The six places a consultant looks at during a visit. Checklist items and photos are mapped onto them. */
 export type Zone = "customer" | "roof" | "building" | "meter" | "heating" | "hp";
@@ -97,6 +98,9 @@ export default function HouseMap(props: {
   const items = v?.checklist.items ?? [];
   // Same facts as the 3D view: asbestos, old meter, tank / combi, battery, existing PV.
   const f = v ? houseFacts(v) : { asbestos: false, darkRoof: false, oldMeter: false, tank: true, combi: false, existingPv: false, battery: false, heatPump: true };
+
+  const routes = houseRoutes(v, f);
+  const route = (k: Route["key"]) => routes.list.find((r) => r.key === k);
 
   // photos per zone (for the "flying into the house" effect)
   const byZone: Partial<Record<Zone, string[]>> = {};
@@ -237,6 +241,40 @@ export default function HouseMap(props: {
           {[0, 90, 180, 270].map((r) => <path key={r} d="M0 0 Q4 -3 2 -7 Q-1.5 -4.5 0 0" fill="#4a5160" transform={`rotate(${r})`} />)}
         </g>
       </g>
+
+      {/* install routes (same paths as the 3D house): solar cable, heat pump pipes, hot water pipe */}
+      {(() => {
+        const solar = route("solar")!, hp = route("hp")!, water = route("water");
+        const yRun = py(-0.25), yHp = py(0.45);
+        const paths: { r: Route; d: string; pipe?: boolean }[] = [
+          { r: solar, d: `M${px(4.4)} 120 L${px(5.15)} ${py(5.6)} L${px(5.15)} ${yRun} L${px(-2.2)} ${yRun} L${px(-2.2)} ${py(-1.1) - 10}` },
+          { r: solar, d: `M${px(-2.2) - 7} ${py(-1.1)} L${px(-3.6) + 12.5} ${py(-1.1)}` },
+          { r: hp, pipe: true, d: `M${px(6.9) - 16} ${yHp} L${px(4.4)} ${yHp} L${px(4.4)} ${py(-0.9)} L${px(2.8) + 9} ${py(-0.9)}` },
+          ...(water ? [{ r: water, pipe: true, d: `M${px(1.6) + 10.5} ${py(-1.2)} L${px(2.8) - 9} ${py(-1.2)}` }] : []),
+        ];
+        return (
+          <g className="routes">
+            {paths.map((p, i) => {
+              const blocked = p.r.state === "blocked";
+              return (
+                <g key={i}>
+                  {p.pipe && <path d={p.d} className="route" stroke={p.r.color} strokeWidth="6" opacity="0.45" />}
+                  <path d={p.d} className={"route" + (blocked ? " blocked" : " flowing")} stroke={blocked ? STATE_COLOR.blocked : p.r.color} />
+                  <path d={p.d} className="route-hit" onClick={() => onZone?.(active === p.r.zone ? null : p.r.zone)}>
+                    <title>{`${p.r.label}: ${p.r.note}`}</title>
+                  </path>
+                </g>
+              );
+            })}
+            {/* where the heat pump pipes go through the wall */}
+            <g transform={`translate(${px(5)} ${yHp})`} onClick={() => onZone?.(active === hp.zone ? null : hp.zone)} style={{ cursor: "pointer" }}>
+              <title>{routes.penetration.note}</title>
+              <circle r="6.5" fill="#ffffff" stroke={STATE_COLOR[routes.penetration.state]} strokeWidth="2.5" />
+              <circle r="2" fill={STATE_COLOR[routes.penetration.state]} />
+            </g>
+          </g>
+        );
+      })()}
 
       {/* neighbour: fence and hedge (as in 3D) */}
       <rect x={px(10.6) - 1.5} y={py(1.2)} width="3" height={1.2 * SCALE} fill="#6e5a45" />
