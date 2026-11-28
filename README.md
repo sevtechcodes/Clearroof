@@ -8,10 +8,12 @@
 
 | | |
 |---|---|
-| ⏱ **~40 s** | from photos and transcript to a filled checklist (6 photos, 14 segments) |
+| ⏱ **1–3 min** | from photos and conversation to a filled checklist (~40 s for 6 photos; ~2½ min for Reonic's 78-item checklist and a 30-minute conversation) |
 | 🔎 **100 %** | of answers carry evidence: a photo, a transcript quote, or a human correction |
-| ✅ **54 / 54** | checks pass across 3 self-built test visits ([Testing](#testing)) |
+| ✅ **48 / 48** | checks on Reonic's real checklist and 3 real transcripts, with strict scoring ([Testing](#testing)) |
 | 🛡 **0** | open security findings is the goal ([Security](#security)) |
+
+**▶ Live demo:** [clearroof-852465351804.europe-west3.run.app](https://clearroof-852465351804.europe-west3.run.app). Sign in with any Google account; your visits are private to you.
 
 ---
 
@@ -135,25 +137,28 @@ flowchart LR
 
 ## Testing
 
-Reonic provides example data but no ground truth, and the example photos and transcripts don't belong to the same visits. So we **built our own complete visits with known answers**:
+We test on two kinds of visits, each with an `expected.json` written **before** running the pipeline:
 
-- photos generated with a Gemini image model from written prompts ([`scripts/gen-images.ts`](scripts/gen-images.ts))
-- a transcript
-- an `expected.json` written **before** running the pipeline
+- **Reonic's real data:** Reonic's example checklist (78 items, 18 photo slots) with each of their 3 real transcripts (~330 lines each). We read the transcripts and wrote down the correct answers. These cases contain Reonic's data, so they live in the git-ignored `data/reonic/cases/`.
+- **Self-built photo visits:** Reonic's example photos and transcripts don't belong to the same houses, so we built complete visits ourselves: photos generated with a Gemini image model from written prompts ([`scripts/gen-images.ts`](scripts/gen-images.ts)), a transcript, and the expected answers.
 
 ```bash
 npm run eval              # all cases
-npm run eval -- case-03   # one case
+npm run eval -- t2        # one case
 ```
 
-[`server/eval.ts`](server/eval.ts) checks values, statuses, photo slots, flags that **must** appear, flags that **must not** appear, and photo-quality flags.
+[`server/eval.ts`](server/eval.ts) checks values, statuses, photo slots, flags that **must** appear, flags that **must not** appear, and photo-quality flags. **Scoring is strict:** an answer only counts when it is correct **and** shown as answered. A correct value that is still marked "conflict" or "to check" is a miss.
 
 | Case | What it tests | Result |
 |---|---|---|
-| [`case-01-asbestos-old-meter`](data/cases/case-01-asbestos-old-meter) | Asbestos roof; old meter cabinet the homeowner calls "fine"; hot water conflict (photo: tank, homeowner: "small heater under the sink"); missing house connection box photo; blurry photo with a finger | **21 / 21** |
-| [`case-02-clean-modern-house`](data/cases/case-02-clean-modern-house) | **Control case:** modern house, sources agree. ClearRoof must **not** invent problems | **19 / 19** |
+| Reonic transcript 1 (gas boiler, 1959 house) | Homeowner says "beaver tails", consultant corrects to Frankfurt pans; pitch estimated 25°, drone measures 28°; two meters to merge; spelled-out meter number | **17 / 17** |
+| Reonic transcript 2 (oil heating, solar thermal) | Homeowner guesses the neighbour is "ten, twelve metres" away, consultant measures 7.40 m; forgotten balcony solar kit (800 W, 2024); no meter cabinet replacement | **17 / 17** |
+| Reonic transcript 3 (oil heating, terraced house) | Pitch "forty, I think", then 35° from the roofer's invoice; guessed 6 m, measured 3.60 m; EEBUS, module 1, no second meter | **14 / 14** |
+| [`case-01-asbestos-old-meter`](data/cases/case-01-asbestos-old-meter) | Asbestos roof; old meter cabinet the homeowner calls "fine"; hot water conflict; missing house connection box photo; blurry photo with a finger | 19–21 / 21 |
+| [`case-02-clean-modern-house`](data/cases/case-02-clean-modern-house) | **Control case:** modern house, sources agree. ClearRoof must **not** invent problems | 15–19 / 19 |
 | [`case-03-combi-boiler-bad-photos`](data/cases/case-03-combi-boiler-bad-photos) | Homeowner claims "a big tank", photo shows a combi boiler; meter cabinet photo too dark; heating photo ruined by a reflection; neighbour wall 3 m away | **14 / 14** |
-| **Total** | `gemini-4-hydrogen` | **54 / 54** |
+
+Model: `gemini-4-hydrogen`. Reonic's transcripts pass in every run. On the generated photo visits, results vary by a few checks between runs: the model sometimes marks a correct answer as "conflict" because the generated photos of one "house" are not fully consistent with each other.
 
 We also ran photo triage on all **48 example photos Reonic provided** (`scripts/triage-folder.ts`, 88 s). Every photo was assigned a sensible category. It caught:
 - old meter cabinets with screw-in fuses
@@ -170,6 +175,8 @@ We also ran photo triage on all **48 example photos Reonic provided** (`scripts/
 - **Our expected answers were wrong twice.** The image generator added a cross gable and solar panels we had not asked for, and ClearRoof reported both. We corrected the ground truth, not the pipeline.
 - **Inconsistent photos are flagged, not hidden.** When two generated photos show different roofs, ClearRoof reports a conflict or asks a human, which is the right answer.
 - **Variance.** Borderline items can come out as `conflict` in one run and `needs_human` in another, so the eval accepts either where both are defensible.
+- **Honest scoring changed our numbers.** We first counted a correct value as a pass even when the UI still showed it as "to check". With strict scoring, Reonic's cases stayed at 48/48, while our generated photo cases dropped by a few checks. We publish the strict numbers.
+- **A code review found real bugs**, all fixed: fuzzy option matching turned "unknown" into "No"; a negation filter hid the "no hot water tank" warning; overlapping runs on one visit; an authentication bypass via upper-case URLs. See [docs/security/AIKIDO.md](docs/security/AIKIDO.md) for security findings.
 
 ## Partner technologies
 
@@ -303,6 +310,25 @@ scripts/                Image generation, batch triage, API tests
 docs/                   Screenshots and security report
 ```
 
+## Deployment
+
+ClearRoof runs on **Google Cloud** in Frankfurt (europe-west3):
+
+| Piece | Service |
+|---|---|
+| App (API + built UI, one container) | **Cloud Run**, 1 always-on instance, built by **Cloud Build** from the committed code ([`Dockerfile`](Dockerfile)) |
+| Visits, photos, private sample data | **Cloud Storage**, private bucket mirrored by [`server/store.ts`](server/store.ts) |
+| API keys | **Secret Manager**, read only by the app's own service account |
+| Sign-in | **Google Identity Services** ("Sign in with Google"), verified server-side ([`server/auth.ts`](server/auth.ts)) |
+| Quality gate | **GitHub Actions** CI on every push: type check, dependency audit, production and container build |
+
+```bash
+PROJECT_ID=<project> REGION=europe-west3 ./scripts/gcp-setup.sh   # once: bucket, service account, secrets
+PROJECT_ID=<project> REGION=europe-west3 ./scripts/deploy.sh      # build + deploy + smoke test
+```
+
+The runtime service account can only read its own secrets and read/write its own bucket. Reonic's example data is copied to the private bucket and synced at startup; it is never part of the repository or the container image.
+
 ## Security
 
 ClearRoof handles customer photos and conversations, so we scanned it with **Aikido** from the start and fixed every finding in code.
@@ -319,12 +345,11 @@ Full report, including each Aikido finding, the fix and how we verified it: **[d
 
 ## Known limitations
 
-- **Reonic's own checklist schema.** We tested with our own checklist built from the example items in Reonic's brief. The loader is generic, but running it on Reonic's full `schema.json` is the next step.
-- **Conditional items** ("show X only if Y") are parsed but not evaluated yet. All items are shown.
-- **LLM variance.** Borderline items can change between `conflict` and `needs_human` from run to run.
+- **Speed.** A full Reonic visit (78 items, a 30-minute conversation) takes about 2–3 minutes. Corrections afterwards are instant, because they re-validate without calling the AI again.
+- **LLM variance.** Borderline items can change between `conflict` and `to check` from run to run.
 - **Voice notes** are transcribed after recording (Gradium REST), not streamed live yet.
-- **No user accounts.** It is a local, single-user demo. A production version needs authentication and per-installer data separation.
-- **Synthetic test photos.** All test photos are AI-generated, so photos within one case are not always fully consistent.
+- **Synthetic test photos.** Our test photos are AI-generated, so photos within one case are not always fully consistent. Reonic's example photos and transcripts are not from the same houses, so combining them produces conflicts that would not occur on a real visit.
+- **Sign-in** is "Sign in with Google" with per-person visits. An optional `ALLOWED_EMAILS` allowlist restricts who can sign in; a production version would add installer organisations and roles.
 
 ## Data and licensing
 
