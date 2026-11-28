@@ -181,10 +181,22 @@ function roofTexture(kind: RoofKind): THREE.Texture | null {
   return t;
 }
 
-function roofMaterial(kind: RoofKind): THREE.MeshStandardMaterial {
+/**
+ * ClearRoof: with X-ray on the roof is glass like the walls, so the house shows through it. Unanswered it is
+ * the walls' frosted glass; once the covering is known it is glass tinted with that covering's tiles.
+ * X-ray off makes it solid, like the walls.
+ */
+function roofMaterial(kind: RoofKind, xray = true): THREE.MeshStandardMaterial {
   if (kind === "clear")
-    return new THREE.MeshStandardMaterial({ color: "#bfe6ff", transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, roughness: 0.1, metalness: 0.1 });
-  return new THREE.MeshStandardMaterial({ map: roofTexture(kind), side: THREE.DoubleSide, roughness: 0.85 });
+    return mat(xray ? "#eef7ff" : "#efe6d3", { transparent: true, opacity: xray ? 0.08 : 0.96, depthWrite: !xray, side: THREE.DoubleSide });
+  return new THREE.MeshStandardMaterial({
+    map: roofTexture(kind),
+    side: THREE.DoubleSide,
+    roughness: 0.85,
+    transparent: xray,
+    opacity: xray ? 0.18 : 1,
+    depthWrite: !xray,
+  });
 }
 
 /* ---------- scene building ---------- */
@@ -586,25 +598,25 @@ export default function House3D(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sceneKey]);
 
-  // Roof: clear until chosen, then that material. PV turns red when asbestos blocks it.
+  // Roof: glass like the walls (tinted with the covering once chosen). PV turns red when asbestos blocks it.
   useEffect(() => {
     const b = builtRef.current;
     if (!b) return;
     for (const p of b.roofPlanes) {
       const old = p.material as THREE.MeshStandardMaterial;
-      p.material = roofMaterial(roofKind);
+      p.material = roofMaterial(roofKind, xray);
       old.map?.dispose();
       old.dispose();
     }
-    const edge = roofKind === "clear" ? "#bfe6ff" : roofKind === "other" && facts.asbestos ? "#ff8a8a" : "#ffd6c4";
+    const edge = roofKind === "clear" ? "#ffffff" : roofKind === "other" && facts.asbestos ? "#ff8a8a" : "#ffd6c4";
     for (const l of b.roofLines) {
       (l.material as THREE.LineBasicMaterial).color.set(edge);
-      (l.material as THREE.LineBasicMaterial).opacity = roofKind === "clear" ? 0.8 : 0.45;
+      (l.material as THREE.LineBasicMaterial).opacity = roofKind === "clear" ? 0.7 : 0.6; // near-invisible glass: the edges carry the shape
     }
     b.pvMat.color.set(pvBlocked ? "#ff5468" : "#14214f");
     b.pvMat.emissive.set(pvBlocked ? "#ff5468" : "#2b4bd6");
     b.pvMat.opacity = pvBlocked ? 0.45 : 0.95;
-  }, [roofKind, pvBlocked, facts.asbestos, sceneKey]);
+  }, [roofKind, pvBlocked, facts.asbestos, sceneKey, xray]);
 
   // X-ray toggle: walls see-through or solid
   useEffect(() => {
