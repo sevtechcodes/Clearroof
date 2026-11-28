@@ -7,29 +7,40 @@ export const ZONES: Record<Zone, { label: string; icon: string; x: number; y: nu
   customer: { label: "Customer wishes", icon: "💬", x: 70, y: 74 },
   roof: { label: "Roof", icon: "☀", x: 292, y: 112 },
   building: { label: "Building & access", icon: "🏗", x: 120, y: 214 },
-  meter: { label: "Meter cabinet", icon: "⚡", x: 215, y: 318 },
+  meter: { label: "Meter & grid", icon: "⚡", x: 215, y: 318 },
   heating: { label: "Heating & hot water", icon: "🔥", x: 368, y: 318 },
   hp: { label: "Heat pump spot", icon: "❄", x: 548, y: 204 },
 };
 
-export function zoneOfText(text: string): Zone {
+/**
+ * Which zone of the house a checklist item or photo belongs to. Order matters: the most specific rules first.
+ * Items that fit no zone (e.g. "Photo quality check") return null: they show under "All" only, instead of
+ * being dumped into a wrong zone.
+ */
+export function zoneOfText(text: string): Zone | null {
   const t = text.toLowerCase();
+  // What the homeowner wants: size, smart energy, timing, offers, wishes.
+  if (/customer wish|basic customer|what does the customer want|desired system|smart energy|carried out|be implemented|competing offer|other customer wishes/.test(t))
+    return "customer";
+  // Grid operator paperwork (Reonic's "Step 1 - Grid operator registration" blocks), before "heat pump" matches heating.
+  if (/grid operator|date of birth|property type|power of attorney|14a|control box|meter|fuse|electric|connection box|wallbox|inverter|cabinet|existing pv|balcony solar/.test(t))
+    return "meter";
   if (/outdoor|outside|distance|neighbo|heat pump location|hp_location|garden|outdoor unit|terrace/.test(t)) return "hp";
   if (/wall penetration|indoor|core hole|nameplate|passage|boiler room/.test(t)) return "heating";
-  if (/roof|tile|module|shading|dormer|skylight|chimney|rafter|pv: roof/.test(t)) return "roof";
-  if (/meter|fuse|electric|connection box|grid|wallbox|inverter|cabinet|14a|control box|power of attorney|existing pv|balcony solar/.test(t)) return "meter";
+  if (/roof|tile|module|shading|dormer|skylight|chimney|rafter|solar thermal|collector/.test(t)) return "roof";
   if (/heat|boiler|hot water|heating|radiator|tank|gas|oil/.test(t)) return "heating";
-  if (/scaffold|building|access|facade|stair|door|exterior|driveway/.test(t)) return "building";
-  return "customer";
+  if (/scaffold|building|listed|heritage|ownership|access|facade|stair|door|exterior|driveway/.test(t)) return "building";
+  return null;
 }
-export const zoneOfItem = (i: Item): Zone => zoneOfText(`${i.segment} ${i.label} ${i.id}`);
+export const zoneOfItem = (i: Item): Zone | null => zoneOfText(`${i.block} ${i.segment} ${i.label} ${i.id}`);
 
 export function zoneOfPhoto(v: Visit, file: string): Zone | null {
   const t = v.triage[file];
   if (!t) return null;
   const slot = t.slots.map((s) => v.checklist.items.find((i) => i.id === s)).find(Boolean);
   if (slot) return zoneOfItem(slot);
-  return zoneOfText(`${t.category} ${t.description}`);
+  // The photo's category is the most reliable hint ("heat_pump_location"); the free description only as a fallback.
+  return zoneOfText(t.category.replace(/_/g, " ")) ?? zoneOfText(t.description);
 }
 
 const RANK: Record<Status | "none", number> = { missing: 4, conflict: 3, needs_human: 2, filled: 1, skipped: 0, none: 0 };
