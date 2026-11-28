@@ -15,6 +15,10 @@
 
 **▶ Live demo:** [clearroof-852465351804.europe-west3.run.app](https://clearroof-852465351804.europe-west3.run.app). Sign in with any Google account; your visits are private to you.
 
+**Documentation:** this README covers the product, architecture, testing, every API and tool, setup and deployment. More in [`docs/`](docs/):
+- [Security report](docs/security/AIKIDO.md): Aikido findings, fixes and how we verified them
+- [Pitch deck](docs/pitch/ClearRoof-pitch.pdf) ([HTML version](docs/pitch/index.html)) and [demo script](docs/pitch/SCRIPT.md)
+
 ---
 
 ## Contents
@@ -28,7 +32,7 @@
 7. [Testing](#testing)
 8. [Partner technologies](#partner-technologies)
 9. [Gemini model documentation](#gemini-model-documentation)
-10. [Tech stack](#tech-stack)
+10. [Frameworks, libraries and services](#frameworks-libraries-and-services)
 11. [Setup](#setup)
 12. [API reference](#api-reference)
 13. [Project structure](#project-structure)
@@ -57,7 +61,7 @@ These surface later, as a **second visit** or a surprise on **installation day**
 | Input | ClearRoof | Output |
 |---|---|---|
 | Unsorted site-visit photos (upload, in-app camera or library) | **Sees:** sorts each photo into its slot, checks its quality, reads facts and risks | Filled checklist, photos in the right slots |
-| The conversation (transcript, recording or upload) and on-site voice notes 🎙 | **Listens:** extracts answers with verbatim quotes; measured values beat guesses | **Evidence** for every answer |
+| The conversation (transcript, recording or upload), on-site voice notes 🎙 and a spoken interview | **Listens:** extracts answers with verbatim quotes; measured values beat guesses | **Evidence** for every answer |
 | The checklist, in Reonic's own format | **Cross-checks** photo vs. homeowner, then **validates** in plain code | **Findings:** missing, conflict, risk, quality, each with "why it matters" |
 
 **Key features**
@@ -66,11 +70,13 @@ These surface later, as a **second visit** or a surprise on **installation day**
 - **Evidence everywhere.** Every answer links to its source. A photo opens with what the AI saw (and an F13 vector drawing of it). A quote jumps to the conversation, where the exact words are highlighted.
 - **Conflicts side by side.** "📷 Photos show" next to "💬 Homeowner said". One click on the right option resolves it.
 - **Human in the loop.** Answer options are clickable chips. A correction is applied **instantly** (no AI call) and never changes other answers. Changed items flash, and a message summarises what changed.
-- **Ask the homeowner.** Every unanswered question comes with the question to ask, ready to copy; a follow-up list collects them.
+- **Ask the homeowner.** Every unanswered question comes with the question to ask, ready to copy. The **"Complete the record"** list collects the photos to take, questions to ask and answers to confirm, with a ready-made email to the homeowner.
+- **Ask by voice.** ClearRoof reads the open questions aloud one by one (Gradium text-to-speech), the homeowner answers, and the answer is transcribed (Gradium speech-to-text). The answers are added to the conversation and the checklist updates, quoting the spoken words as evidence.
 - **Ready to sign.** Each section shows Reonic's completion rule ("3/4 required answered" or "✓ Ready for your signature"). The AI never signs.
 - **Why this matters.** Critical findings come with the rule behind them and sources (via Tavily), e.g. *"PV mounting on asbestos cement roofs is not permitted under TRGS 519."*
 - **My visits.** Sign in with Google; each consultant sees their own visits, named by customer or address, with progress at a glance.
-- **Export for the planner** with Reonic's item and option ids, evidence and findings.
+- **Planner report.** One printable page per visit (save as PDF): critical findings with "why it matters", open questions, every answer with its evidence and section status, and the photos.
+- **Export for the planner** as JSON with Reonic's item and option ids, evidence and findings.
 
 ## Screenshots
 
@@ -92,7 +98,7 @@ The five-minute demo Reonic asked for, step by step:
    - the **hot water conflict**: the homeowner says "a small heater under the sink", the photo shows a tank
    - the **missing house connection box photo**, and a **blurry photo with a finger** in it
 
-   Click a zone of the house to open its panel, click the right answer, and the checklist updates instantly. Record a **voice note**; Gradium transcribes it and the checklist updates again. Sections switch to **"Ready for your signature"** once their required questions are answered.
+   Click a zone of the house to open its panel, click the right answer, and the checklist updates instantly. Record a **voice note**; Gradium transcribes it and the checklist updates again. Open **"Complete the record"** and press **🎙 Ask by voice**: ClearRoof asks each open question aloud and fills in the answers. Sections switch to **"Ready for your signature"** once their required questions are answered, and **📄 Planner report** gives the planner one printable document.
 4. **How we know it works.** `npm run eval` scores Reonic's 3 real transcripts (48/48) and our own photo visits, including a control house where ClearRoof must not invent problems. See [Testing](#testing).
 
 ## How it works
@@ -103,7 +109,7 @@ A **pipeline of separate, inspectable steps**, not one big prompt. Each step has
 flowchart LR
     P[📷 Photos] --> T1
     C[💬 Transcript<br/>+ 🎙 voice notes] --> T2
-    V[🎙 Voice note] -->|Gradium STT| C
+    V[🎙 Voice note /<br/>voice interview] -->|Gradium STT| C
 
     subgraph parallel [runs in parallel]
       T1["1 · Photo triage<br/>Gemini vision, 1 call per photo<br/>category · slot · quality · facts · risks"]
@@ -130,7 +136,7 @@ flowchart LR
 
 - **Gaps are flagged, not invented.** Missing evidence → `missing`. Weak evidence → `needs_human`. A model answer is kept only if step 4 can verify its evidence.
 - **Steps 1 and 2 never see each other's input**, so a conflict between photo and homeowner is detected, not blended away.
-- **Corrections are cheap.** A human correction re-runs only steps 3 to 5. Photos are not analysed again.
+- **Corrections are cheap.** A human correction only re-runs step 4 on the stored cross-check (about 0.1 s, no AI call). New photos or new conversation lines re-run the AI steps, and only new photos are analysed.
 - **Any checklist.** [`server/checklist.ts`](server/checklist.ts) flattens any JSON built from Reonic's building blocks (`Title`, `Description`, `Radio`, `Checkbox`, `Freetext`, `Image`, `Signature`) into items, whatever the nesting. Nothing about the example checklist is hard-coded.
 
 **Item statuses**
@@ -208,7 +214,7 @@ We also ran photo triage on all **48 example photos Reonic provided** (`scripts/
 | Partner | Role in ClearRoof | Where |
 |---|---|---|
 | **Google DeepMind Gemini** | The core of the pipeline: photo triage (vision), conversation extraction and cross-checking. A Gemini image model also generated the test photos. | [`server/gemini.ts`](server/gemini.ts), [`server/pipeline/`](server/pipeline/) |
-| **Gradium** | 🎙 On-site **voice notes**. Recorded in the browser, converted to 24 kHz mono WAV, transcribed with Gradium speech-to-text (`POST /api/speech/asr`), added to the conversation as *"Consultant (voice note)"*. Then the checklist updates. | [`server/voice.ts`](server/voice.ts), [`web/src/VoiceNote.tsx`](web/src/VoiceNote.tsx) |
+| **Gradium** | 🎙 Voice in both directions. **Speech-to-text** (`POST /api/speech/asr`): voice notes and recordings are converted in the browser to 24 kHz mono WAV, transcribed and added to the conversation. **Text-to-speech** (`POST /api/speech/tts`): in the **voice interview**, ClearRoof reads each open question aloud; the spoken answer is transcribed and added as *"Homeowner (voice answer)"*, and the checklist updates. | [`server/voice.ts`](server/voice.ts), [`server/briefing.ts`](server/briefing.ts), [`web/src/VoiceNote.tsx`](web/src/VoiceNote.tsx), [`web/src/VoiceInterview.tsx`](web/src/VoiceInterview.tsx) |
 | **Tavily** | 🔎 **Why this matters.** Looks up the regulation or guidance behind critical flags (e.g. TRGS 519 for asbestos, VDE-AR-N 4100 for meter cabinets, noise rules for heat pumps) and shows a short answer with sources. | [`server/pipeline/research.ts`](server/pipeline/research.ts) |
 | **Aikido** | 🛡 **Security scanning** of this repository. Every finding is documented and fixed in code. | [`docs/security/AIKIDO.md`](docs/security/AIKIDO.md) |
 
@@ -224,7 +230,7 @@ All calls go through one wrapper, [`server/gemini.ts`](server/gemini.ts):
 
 | Use | Model | Why |
 |---|---|---|
-| Photo triage (step 1) | `gemini-4-hydrogen` (default) | Multimodal, about **4 s per photo**. In our timing on the same photo, `gemini-4-carbon` took about 11 s and `gemini-4-neon` about 13 s, with comparable descriptions. Speed matters because a visit has many photos. |
+| Photo triage (step 1) | `gemini-4-hydrogen` (set in `.env.example` and in deployment) | Multimodal, about **4 s per photo**. In our timing on the same photo, `gemini-4-carbon` took about 11 s and `gemini-4-neon` about 13 s, with comparable descriptions. Speed matters because a visit has many photos. |
 | Conversation extraction (step 2) | `gemini-4-hydrogen` | Text-only structured extraction with verbatim quotes. |
 | Cross-check (step 3) | `gemini-4-hydrogen` | Reasons over compact structured facts, not raw images, so the call stays small and traceable. |
 | Test photo generation | `gemini-3.1-flash-image` | Fictional site-visit photos for our test cases (`scripts/gen-images.ts`). |
@@ -232,20 +238,50 @@ All calls go through one wrapper, [`server/gemini.ts`](server/gemini.ts):
 - **Switching models:** set `GEMINI_MODEL` in `.env`. Every step uses it, and `npm run eval` scores the change.
 - **Listing the models your key can use:** `npx tsx scripts/models.ts`.
 
-## Tech stack
+## Frameworks, libraries and services
 
 | Layer | Technology |
 |---|---|
-| Language | TypeScript (strict), Node.js 20+ |
-| Frontend | React 19, Vite, plain CSS (design tokens), hand-drawn SVG house, MediaRecorder + Web Audio for voice |
+| Language | TypeScript (strict), Node.js 22 (20+ works) |
+| Frontend | React 19, Vite, plain CSS with design tokens, Three.js (3D house), hand-drawn SVG (2D house), MediaRecorder + Web Audio (recording, WAV conversion) |
 | Backend | Express 5, multer (uploads), helmet (security headers), express-rate-limit |
-| AI | `@google/genai` (Gemini), Gradium REST STT, Tavily Search API |
-| Storage | One JSON file per visit in `runs/` (no database needed for the demo) |
-| Tooling | `tsx`, `concurrently`, headless Chrome for UI screenshots |
+| Storage | One JSON file per visit in `runs/`, mirrored to Cloud Storage in production (no database needed) |
+| Tooling | `tsx` (runs TypeScript directly), `concurrently`, GitHub Actions CI, Docker, headless Chrome for screenshots and the PDF pitch |
+
+**Libraries** (from [`package.json`](package.json))
+
+| Package | Version | Used for |
+|---|---|---|
+| `@google/genai` | 3.6 | Gemini SDK: all AI calls ([`server/gemini.ts`](server/gemini.ts)) |
+| `express` | 5.3 | HTTP API and serving the built UI |
+| `multer` | 2.5 | Photo and file uploads (in memory, size limits) |
+| `helmet` | 8.3 | Content-Security-Policy and security headers |
+| `express-rate-limit` | 8.7 | Rate limits, tighter on paid AI calls |
+| `google-auth-library` | 11.3 | Verifies "Sign in with Google" ID tokens server-side |
+| `@google-cloud/storage` | 9.0 | Cloud Storage mirror of visits and photos |
+| `dotenv` | 18.0 | Loads `.env` |
+| `react`, `react-dom` | 19.3 | UI |
+| `three` | 0.170 | 3D house model |
+| `tsx` | 4.23 | Runs the TypeScript server (also in production) |
+| `vite`, `@vitejs/plugin-react` | 8.4, 6.3 | Dev server and production build |
+| `typescript` | 7.0 | Type checking (`npm run typecheck`) |
+| `concurrently` | 10.0 | Runs API and UI together in development |
+
+**External APIs**
+
+| Service | Endpoint | Used for | Without its key |
+|---|---|---|---|
+| Google Gemini | `@google/genai` SDK, model `gemini-4-hydrogen` | Photo triage, conversation extraction, cross-check; test photo generation | Required |
+| Gradium speech-to-text | `POST https://api.gradium.ai/api/speech/asr` (WAV body, NDJSON response) | Voice notes, recordings, voice interview answers | Voice requests return "Voice is not configured" |
+| Gradium text-to-speech | `POST https://api.gradium.ai/api/speech/tts` (`voice_id`, `output_format: wav`) | Voice interview: reads the open questions aloud | Same |
+| Tavily | `POST https://api.tavily.com/search` | "Why this matters": rules and sources for critical findings | Step 5 skipped |
+| F13 | OpenAI-compatible endpoint (`F13_BASE_URL`) | Vector drawings of photos | No drawings |
+| Google Identity Services | "Sign in with Google" button + ID token | Sign-in | Login off (local development) |
+| Google Cloud | Cloud Run, Cloud Build, Cloud Storage, Secret Manager, Artifact Registry | Hosting, see [Deployment](#deployment) | Runs locally |
 
 ## Setup
 
-**Prerequisites:** Node.js 20 or newer, and a Gemini API key. Tavily and Gradium are optional; their features switch off without a key.
+**Prerequisites:** Node.js 20 or newer (22 recommended), npm, and a [Gemini API key](https://aistudio.google.com/apikey). Everything else is optional: each feature switches off without its key. `GET /api/features` shows which ones are active.
 
 ```bash
 git clone https://github.com/sevtechcodes/Clearroof.git
@@ -255,13 +291,33 @@ cp .env.example .env       # then add your keys
 npm run dev                # API on :8787, UI on http://localhost:5173
 ```
 
+Open http://localhost:5173 and start one of the demo visits. With `GOOGLE_CLIENT_ID` empty, login is off, which is meant for local development only.
+
+**Optional keys**
+- **Tavily:** [app.tavily.com](https://app.tavily.com)
+- **Gradium:** [gradium.ai](https://gradium.ai)
+- **Google sign-in:** create an OAuth client of type "Web application" in the Google Cloud console and add `http://localhost:5173` as an authorised JavaScript origin
+
+**Run the production container locally**
+
+```bash
+docker build -t clearroof .
+docker run --env-file .env -p 8080:8080 clearroof   # http://localhost:8080
+```
+
 | Variable | Required | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | ✅ | Gemini API key |
-| `GEMINI_MODEL` | | Model for all pipeline steps (default `gemini-4-hydrogen`) |
+| `GEMINI_MODEL` | | Model for all pipeline steps. `.env.example` sets `gemini-4-hydrogen`, the model we tested; the code falls back to `gemini-4-neon` |
 | `GEMINI_TIMEOUT_MS` | | Per-call timeout (default `90000`) |
 | `TAVILY_API_KEY` | | Enables "Why this matters" |
-| `GRADIUM_API_KEY` | | Enables 🎙 voice notes |
+| `GRADIUM_API_KEY` | | Enables 🎙 voice notes and the voice interview |
+| `GRADIUM_VOICE_ID` | | Voice for text-to-speech (default: a Gradium English voice) |
+| `F13_API_KEY`, `F13_BASE_URL`, `F13_LANGUAGE` | | Enables F13 vector drawings of photos |
+| `GOOGLE_CLIENT_ID` | for deployment | "Sign in with Google" OAuth client id (public). **Login is on when set**; empty = open dev server |
+| `SESSION_SECRET` | for deployment | Signs the session cookie. Without it a random one is used and sessions end on restart |
+| `ALLOWED_EMAILS` | | Allowlist: emails and/or `@domains`, comma separated. Empty = any verified Google account |
+| `STORAGE_BUCKET` | | Cloud Storage bucket for visits and photos. Empty = local `runs/` folder only |
 | `PORT` | | API port (default `8787`) |
 
 | Command | What it does |
@@ -273,12 +329,17 @@ npm run dev                # API on :8787, UI on http://localhost:5173
 | `npx tsx scripts/gen-images.ts data/cases/<case>` | Generate test photos from `photos.prompts.json` |
 | `npx tsx scripts/triage-folder.ts <dir>` | Triage a folder of photos and print a summary |
 | `npx tsx scripts/gradium-test.ts <file.wav>` | Test Gradium speech-to-text |
+| `npx tsx scripts/gradium-tts-test.ts out.wav` | Test Gradium text-to-speech |
+| `npx tsx scripts/tavily-test.ts` | Test the Tavily key |
+| `npx tsx scripts/ping.ts` | Test the Gemini key and model |
+| `npx tsx scripts/models.ts` | List the Gemini models your key can use |
+| `npx tsx scripts/one-photo.ts <photo>` | Time one Gemini vision call |
 
 **Using Reonic's example data:** put it in `data/reonic/` (git-ignored). Checklists, transcripts and photos found under `data/` appear automatically in the start screen.
 
 ## API reference
 
-All endpoints are JSON unless noted. Endpoints that trigger AI calls are rate limited to 20 requests per minute per IP, and all `/api` routes to 600 per minute.
+All endpoints are JSON unless noted. When sign-in is on, every endpoint except `/api/auth/*` needs the session cookie (otherwise `401`), and a visit is only visible to the person who created it (otherwise `404`). Endpoints that call paid APIs (Gemini, Gradium, Tavily) are limited to 20 requests per minute per IP, and all `/api` routes to 600 per minute.
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -286,6 +347,7 @@ All endpoints are JSON unless noted. Endpoints that trigger AI calls are rate li
 | `POST` | `/api/auth/google` | Google ID token → session cookie (`remember: true` = 30 days) |
 | `POST` | `/api/auth/logout` | End the session |
 | `GET` | `/api/samples` | Checklists, conversations, photos and demo visits the app offers |
+| `GET` | `/api/data/*path` | A sample file listed by `/api/samples` (allowlisted, no other files) |
 | `GET` | `/api/features` | Which optional features are enabled and the active model |
 | `GET` | `/api/visits` | **My visits**: the signed-in person's visits, newest first, with progress summaries |
 | `POST` | `/api/visits` | Create a visit and start the pipeline. `multipart/form-data`: `name`, `checklist` or `checklistFile`, `transcript` / `conversation` / `transcriptText` / `transcriptFile`, `photos[]` and/or `sampleImages`. Returns `{ id }` |
@@ -294,7 +356,10 @@ All endpoints are JSON unless noted. Endpoints that trigger AI calls are rate li
 | `GET` | `/api/visits/:id/photos/:file` | A photo of the visit |
 | `POST` | `/api/visits/:id/photos` | Add photos; only new ones are analysed |
 | `PATCH` | `/api/visits/:id/items/:itemId` | Correct an item: `{ value }`, or `{ clear: true }` to undo. Instant re-validation |
-| `POST` | `/api/visits/:id/voice` | WAV audio → Gradium transcript → added to the conversation → pipeline re-runs |
+| `POST` | `/api/visits/:id/voice` | Voice note: WAV audio → Gradium transcript → added to the conversation → pipeline re-runs |
+| `POST` | `/api/visits/:id/speak` | Gradium text-to-speech, returns `audio/wav`. `{ mode: "ask", itemIds: [id], n, total }` reads one open question ("Question 1 of 3. …"); without `mode`, a short spoken summary of what is still open. The server composes the text from the visit; the client cannot send its own. The text is also in the `X-Briefing-Text` header |
+| `POST` | `/api/visits/:id/listen` | Voice interview: WAV answer → `{ text }`. Transcribes only, stores nothing, so the answer can be checked first |
+| `POST` | `/api/visits/:id/interview` | Voice interview: `{ answers: [{ itemId, text }] }` (max 30). Each question and answer is added to the conversation, then the pipeline re-runs. `409` while an update is running |
 | `GET` | `/api/visits/:id/drawings/:file` | F13 vector drawing of a photo (`?retry=1` to redraw, rate limited) |
 | `POST` | `/api/visits/:id/rerun` | Re-run everything from scratch (corrections are kept) |
 | `GET` / `POST` / `DELETE` | `/api/conversations` | Saved conversations (recordings, uploads, pasted text) of the signed-in person |
@@ -326,7 +391,8 @@ server/
   transcript.ts         Transcript loader (JSON or text) + quote grounding
   conversations.ts      Saved conversations (recordings, uploads, pasted text)
   gemini.ts             Gemini client: JSON calls, retries, timeout, concurrency pool
-  voice.ts              Gradium speech-to-text
+  voice.ts              Gradium speech-to-text and text-to-speech
+  briefing.ts           What ClearRoof says aloud: one open question, or a summary of what is open
   f13.ts                F13 vector drawings of photos (queue, cache, SVG sanitising)
   store.ts              Visits on disk + Cloud Storage mirror, summaries for "My visits"
   eval.ts               Scores the pipeline against expected answers
@@ -341,14 +407,18 @@ web/src/
   App.tsx, Login.tsx    Shell and Google sign-in page
   Setup.tsx             Start: my visits, demo visits, new visit (camera, recording, uploads)
   VisitView.tsx         Review: overview, checklist, findings, photos, conversation, export
+  Report.tsx            Printable planner report (?visit=<id>&report=1)
   ZonePanel.tsx         Zone detail panel and "ready to sign" per section
   House3D.tsx           3D house (Three.js) with zones and installations
   HouseMap.tsx          The same house as a 2D front view; zone mapping
   houseFacts.ts         What both house views draw from (asbestos, old meter, tank, …)
-  FollowUp.tsx          Follow-up list: what to ask or photograph to complete the record
+  FollowUp.tsx          "Complete the record": what to ask, photograph or confirm, and the homeowner email
+  VoiceInterview.tsx    Voice interview: asks the open questions aloud, records and transcribes answers
+  sectionNames.ts       Short section names; houseRoutes.ts, RouteLegend.tsx: install routes on the house
   Drawing.tsx           F13 drawing viewer (photo / compare / drawing)
   VoiceNote.tsx, Camera.tsx   Recording and in-app camera
   SafeView.tsx, resize.ts     WebGL fallback, photo shrinking before upload
+.github/workflows/      CI: type check, dependency audit, production and container build
 data/cases/             Self-built test visits (photos, transcript, checklist, expected answers)
 scripts/                GCP setup, deploy, image generation, batch triage, API tests
 docs/                   Screenshots, security report, pitch deck
@@ -381,7 +451,9 @@ ClearRoof handles customer photos and conversations, so we scanned it with **Aik
 - **Rate limits**, tighter on endpoints that trigger paid AI calls.
 - **Path traversal protection.** Visit IDs must match the generated format. Every file name and path segment is validated (no `..`, no slashes, safe characters only) before any file access, and files are served through `sendFile`'s `root` option with dotfiles denied.
 - **Prototype pollution protection.** Corrections are only accepted for real checklist item IDs.
-- **Uploads:** image types only, 20 MB per file, sanitised file names.
+- **Sign-in and ownership.** Google ID tokens are verified server-side; the session is an HMAC-signed, httpOnly cookie. Each visit belongs to the person who created it, checked on every request.
+- **Uploads:** JPEG, PNG and WebP only, 15 MB per file, 40 files, 30 MB per request; files are renamed on the server.
+- **Paid voice API.** The text ClearRoof speaks is composed on the server from the visit, never sent by the browser, and capped in length.
 - **Secrets** live only in `.env` (git-ignored). The full git history contains no keys.
 - `npm audit`: **0 vulnerabilities**.
 
@@ -391,9 +463,10 @@ Full report, including each Aikido finding, the fix and how we verified it: **[d
 
 - **Speed.** A full Reonic visit (78 items, a 30-minute conversation) takes about 55 seconds, because checklist sections are extracted and cross-checked in parallel (it was ~2½ minutes as one call). Corrections afterwards are instant, because they re-validate without calling the AI again.
 - **LLM variance.** Borderline items can change between `conflict` and `to check` from run to run.
-- **Voice notes** are transcribed after recording (Gradium REST), not streamed live yet.
+- **Voice** is turn by turn: each answer is transcribed after it is recorded (Gradium REST), not streamed live yet. On iPhone, Safari may block the spoken question until the page has played audio once.
+- **Rate limits are per IP address**, not per person. Everyone on a shared Wi-Fi shares one limit.
 - **Synthetic test photos.** Our test photos are AI-generated, so photos within one case are not always fully consistent. Reonic's example photos and transcripts are not from the same houses, so combining them produces conflicts that would not occur on a real visit.
-- **Sign-in** is "Sign in with Google" with per-person visits. An optional `ALLOWED_EMAILS` allowlist restricts who can sign in; a production version would add installer organisations and roles.
+- **Sign-in** is "Sign in with Google" with per-person visits. Any Google account can sign in unless `ALLOWED_EMAILS` is set; a production version would add installer organisations and roles.
 
 ## Data and licensing
 

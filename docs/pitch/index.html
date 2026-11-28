@@ -134,7 +134,7 @@
   <div class="grid" style="grid-template-columns:1fr 60px 1.15fr 60px 1fr;align-items:stretch">
     <div class="card">
       <h3>In</h3>
-      <ul class="clean"><li>Unsorted site-visit photos</li><li>Meeting transcript</li><li>🎙 On-site voice notes</li><li>Any checklist built from Reonic's building blocks</li></ul>
+      <ul class="clean"><li>Unsorted site-visit photos</li><li>Meeting transcript</li><li>🎙 Voice notes and spoken answers</li><li>Any checklist built from Reonic's building blocks</li></ul>
     </div>
     <div class="arrow" style="text-align:center">→</div>
     <div class="card" style="background:var(--brand);color:#fff;border:none">
@@ -261,7 +261,7 @@
   <h2>Built on four partners, scanned from day one.</h2>
   <div class="grid g4" style="margin-bottom:26px">
     <div class="card"><span class="pill p-brand">Gemini</span><p style="margin-top:12px">Photo triage, conversation extraction and cross-checking. Also generated our test photos.</p></div>
-    <div class="card"><span class="pill p-info">Gradium</span><p style="margin-top:12px">🎙 On-site voice notes, transcribed and added to the conversation.</p></div>
+    <div class="card"><span class="pill p-info">Gradium</span><p style="margin-top:12px">🎙 Voice both ways: reads the open questions aloud and transcribes the answers and voice notes.</p></div>
     <div class="card"><span class="pill p-warn">Tavily</span><p style="margin-top:12px">"Why this matters": TRGS 519, VDE-AR-N 4100, heat pump noise rules, with sources.</p></div>
     <div class="card"><span class="pill p-ok">Aikido</span><p style="margin-top:12px">Security scanning of the repository. Every finding documented and fixed in code.</p></div>
   </div>
@@ -270,7 +270,7 @@
     <p class="muted" style="font-size:17px;margin-top:6px">Strict CSP and security headers · rate limits on paid AI calls · path traversal and prototype pollution protection · image-only uploads · secrets only in .env, none in git history · <code>npm audit</code>: 0 vulnerabilities</p>
   </div>
   <div class="footer"><span>ClearRoof</span><span>9</span></div>
-  <aside>Gemini is the core of the pipeline. Gradium powers the voice notes, Tavily the "why this matters" explanations, and Aikido scanned the repo from the start. We fixed every finding in code, because this app handles customer photos and conversations.</aside>
+  <aside>Gemini is the core of the pipeline. Gradium gives ClearRoof a voice in both directions: it asks the open questions aloud and transcribes the answers. Tavily powers the "why this matters" explanations, and Aikido scanned the repo from the start. We fixed every finding in code, because this app handles customer photos and conversations.</aside>
 </section>
 
 <!-- 10 · Next -->
@@ -281,24 +281,24 @@
     <div>
       <h3 style="margin-bottom:14px">Known limitations</h3>
       <ul class="clean">
-        <li>Tested on our checklist built from Reonic's items; the full Reonic schema is next</li>
-        <li>Conditional items are parsed, not yet evaluated</li>
         <li>Borderline items can switch between conflict and needs-human between runs</li>
-        <li>Test photos are AI-generated</li>
+        <li>Test photos are AI-generated; Reonic's photos and transcripts are from different houses</li>
+        <li>Voice is turn by turn, not streamed live yet</li>
+        <li>Sign-in is per person; no installer organisations or roles yet</li>
       </ul>
     </div>
     <div>
       <h3 style="margin-bottom:14px">Next steps</h3>
       <ul class="clean">
-        <li>Run inside Reonic on the real checklist schema</li>
-        <li>Live streaming voice: a copilot that listens and talks back on site</li>
+        <li>Run inside Reonic, writing answers back with Reonic's item and option ids</li>
+        <li>Live streaming voice: a copilot that listens during the whole visit</li>
         <li>Ask the homeowner for what's missing: a link to upload the missing photo</li>
-        <li>Accounts and per-installer data separation</li>
+        <li>Installer organisations, roles and a shared team view</li>
       </ul>
     </div>
   </div>
   <div class="footer"><span>ClearRoof</span><span>10</span></div>
-  <aside>We're honest about the limits: we tested on our own checklist built from Reonic's items, conditional items aren't evaluated yet, and there's some LLM variance on borderline items. Next: run it on Reonic's real schema, live voice on site, and asking the homeowner directly for the missing photo.</aside>
+  <aside>We're honest about the limits: there's some LLM variance on borderline items, our test photos are generated, and voice is turn by turn. Next: run inside Reonic and write the answers back, live voice for the whole visit, and asking the homeowner directly for the missing photo.</aside>
 </section>
 
 <!-- 11 · Close -->
