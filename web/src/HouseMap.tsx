@@ -79,7 +79,7 @@ export function zoneStatus(items: Item[], results: Record<string, ItemResult>, z
 
 const COLOR: Record<string, string> = {
   filled: "#22c58b",
-  conflict: "#ffab2e",
+  conflict: "#ffc21a",
   needs_human: "#9b8cff",
   missing: "#ff5468",
   none: "#7b86b8",
@@ -244,16 +244,31 @@ export default function HouseMap(props: {
 
       {/* install routes (same paths as the 3D house): solar cable, heat pump pipes, hot water pipe */}
       {(() => {
-        const solar = route("solar")!, hp = route("hp")!, water = route("water");
+        const solar = route("solar")!, hp = route("hp")!, power = route("power")!, water = route("water");
+        const yPow = py(-0.55);
         const yRun = py(-0.25), yHp = py(0.45);
         const paths: { r: Route; d: string; pipe?: boolean }[] = [
           { r: solar, d: `M${px(4.4)} 120 L${px(5.15)} ${py(5.6)} L${px(5.15)} ${yRun} L${px(-2.2)} ${yRun} L${px(-2.2)} ${py(-1.1) - 10}` },
           { r: solar, d: `M${px(-2.2) - 7} ${py(-1.1)} L${px(-3.6) + 12.5} ${py(-1.1)}` },
           { r: hp, pipe: true, d: `M${px(6.9) - 16} ${yHp} L${px(4.4)} ${yHp} L${px(4.4)} ${py(-0.9)} L${px(2.8) + 9} ${py(-0.9)}` },
+          { r: power, d: `M${px(-3.6)} ${py(-1.2) - 17} L${px(-3.6)} ${yPow} L${px(4.75)} ${yPow} L${px(4.75)} ${py(0.3)} L${px(6.9) - 16} ${py(0.3)}` },
           ...(water ? [{ r: water, pipe: true, d: `M${px(1.6) + 10.5} ${py(-1.2)} L${px(2.8) - 9} ${py(-1.2)}` }] : []),
         ];
         return (
           <g className="routes">
+            {/* existing pipes and cables between the floors (reused, context only): heating with radiators, hot water, electric */}
+            <g className="risers" pointerEvents="none">
+              <path d={`M${px(2.8)} ${py(-0.9) - 13.5} L${px(2.8)} ${py(-0.15)} L${px(2.05)} ${py(-0.15)} L${px(2.05)} ${py(3.4)}`} />
+              {[0.45, 3.25].map((y) => (
+                <g key={y}>
+                  <path d={`M${px(2.05)} ${py(y)} L${px(2.5)} ${py(y)}`} />
+                  <rect className="radiator" x={px(2.5)} y={py(y) - 7} width={1 * SCALE} height="13" rx="2" />
+                </g>
+              ))}
+              {f.tank && !f.combi && <path d={`M${px(1.45)} ${py(-1.75) - 21} L${px(1.45)} ${py(4.9)}`} />}
+              <path d={`M${px(-3.6) - 12.5} ${py(-0.9)} L${px(-4.35)} ${py(-0.9)} L${px(-4.35)} ${py(5.1)}`} />
+              <title>Existing heating, hot water and electric lines between the floors (reused)</title>
+            </g>
             {paths.map((p, i) => {
               const blocked = p.r.state === "blocked";
               return (
@@ -266,6 +281,18 @@ export default function HouseMap(props: {
                 </g>
               );
             })}
+            {/* isolator switches: solar DC isolator before the inverter, repair switch next to the heat pump */}
+            {[
+              { x: px(-1.2), y: yRun, r: solar, t: "Solar isolator switch (DC), before the inverter" },
+              { x: px(5.8), y: py(0.3), r: power, t: "Heat pump repair switch, next to the outdoor unit" },
+            ].map((sw) => (
+              <g key={sw.t} className="switch" transform={`translate(${sw.x} ${sw.y})`} onClick={() => onZone?.(active === sw.r.zone ? null : sw.r.zone)}>
+                <title>{sw.t}</title>
+                <rect x="-6" y="-8" width="12" height="16" rx="2.5" />
+                <circle r="3.2" />
+                <line x1="-2.3" y1="2.3" x2="2.3" y2="-2.3" />
+              </g>
+            ))}
             {/* where the heat pump pipes go through the wall */}
             <g transform={`translate(${px(5)} ${yHp})`} onClick={() => onZone?.(active === hp.zone ? null : hp.zone)} style={{ cursor: "pointer" }}>
               <title>{routes.penetration.note}</title>

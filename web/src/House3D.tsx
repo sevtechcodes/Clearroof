@@ -14,7 +14,7 @@ import { api, Visit } from "./api";
 
 const STATUS_COLOR: Record<string, string> = {
   filled: "#22c58b",
-  conflict: "#ffab2e",
+  conflict: "#ffc21a",
   needs_human: "#9b8cff",
   missing: "#ff5468",
   none: "#7b86b8",
@@ -417,6 +417,34 @@ function buildScene(f: Facts, status: Record<Zone, string>, list: Spot[]): Built
   if (!f.asbestos) flow([[4.2, EAVE + 0.4, D / 2 + 0.3], [W / 2 + 0.15, EAVE, D / 2 - 0.4], [W / 2 + 0.15, 0.2, -1], [W / 2 - 0.3, -0.6, -D / 2 + 0.6], [-2.2, -0.8, -D / 2 + 0.35]], "#ffc53d", 0.12);
   flow([[-2.2, -1.3, -D / 2 + 0.3], [-3.0, -1.5, -D / 2 + 0.3], [-3.6, -1.3, -D / 2 + 0.3]], "#ffc53d", 0.25);
   flow([[6.9, 0.45, 0.5], [W / 2 + 0.2, 0.2, -1.5], [W / 2 - 0.3, -0.5, -D / 2 + 0.6], [2.8, -0.9, -D / 2 + 0.55]], "#5ad1ff", 0.1);
+  // heat pump power: meter cabinet -> along the basement ceiling -> through the east wall -> repair switch -> outdoor unit
+  flow([[-3.6, -0.6, -D / 2 + 0.3], [-3.0, -0.35, -D / 2 + 0.35], [W / 2 - 0.4, -0.35, -D / 2 + 0.4], [W / 2 - 0.4, -0.25, -1.7], [W / 2 + 0.25, 0.25, -1.3], [6.0, 0.85, 0.8], [6.4, 0.5, 0.75]], "#c084fc", 0.1);
+  // isolator switches: solar DC isolator before the inverter, repair switch on a post next to the heat pump
+  const isolator = (x: number, y: number, z: number, rotY = 0) => {
+    const g = new THREE.Group();
+    g.add(box(0.22, 0.3, 0.1, mat("#ffffff"), 0, 0, 0));
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 16), mat("#ef4444"));
+    knob.rotation.x = Math.PI / 2;
+    knob.position.set(0, 0, 0.07);
+    g.add(knob, box(0.03, 0.12, 0.02, mat("#fde047"), 0, 0, 0.1));
+    g.position.set(x, y, z);
+    g.rotation.y = rotY;
+    scene.add(g);
+  };
+  isolator(-1.6, -1.0, -D / 2 + 0.14);
+  scene.add(box(0.08, 0.85, 0.08, mat("#8a8f99"), 6.0, 0.42, 0.8));
+  isolator(6.0, 0.95, 0.86);
+  // existing lines between the floors (reused, context only): heating riser with radiators, hot water, electric
+  const riserMat = new THREE.MeshBasicMaterial({ color: "#9ca3af", transparent: true, opacity: 0.5 });
+  const riser = (x: number, y0: number, y1: number, z: number) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, y1 - y0, 8), riserMat);
+    m.position.set(x, (y0 + y1) / 2, z);
+    upper.add(m);
+  };
+  riser(2.05, -0.9, FL + 0.6, -D / 2 + 0.3);
+  if (f.tank && !f.combi) riser(1.45, -1.0, FL + 2.1, -D / 2 + 0.3);
+  riser(-4.35, -0.9, FL + 2.3, -D / 2 + 0.3);
+  for (const y of [0.45, FL + 0.45]) upper.add(box(1.0, 0.5, 0.08, new THREE.MeshStandardMaterial({ color: "#f5f6f8", transparent: true, opacity: 0.8 }), 3.0, y, -D / 2 + 0.2));
   // hot water: boiler -> tank
   if (f.tank && !f.combi) flow([[2.45, -1.0, -D / 2 + 0.55], [2.1, -1.4, -D / 2 + 0.6], [1.98, -1.7, -D / 2 + 0.6]], "#ff8a5c", 0.2);
   // wall penetration of the heat pump pipes on the east wall
