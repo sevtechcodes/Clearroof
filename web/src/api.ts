@@ -57,6 +57,15 @@ export interface Visit {
   error?: string;
 }
 
+export interface DrawingInfo {
+  status: "pending" | "done" | "error";
+  svg?: string;
+  labels?: string[];
+  risky?: { label: string; risk: string }[];
+  error?: string;
+  ms?: number;
+}
+
 export interface Samples {
   checklists: string[];
   transcripts: string[];
@@ -85,6 +94,8 @@ export const api = {
     fetch(`/api/visits/${id}/voice`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav }).then((r) => j<{ text: string; segment: number }>(r)),
   features: () => fetch("/api/features").then((r) => j<{ voice: boolean; research: boolean; model: string }>(r)),
   rerun: (id: string) => fetch(`/api/visits/${id}/rerun`, { method: "POST" }).then((r) => j(r)),
+  drawing: (id: string, file: string, retry = false) =>
+    fetch(`/api/visits/${id}/drawings/${encodeURIComponent(file)}${retry ? "?retry=1" : ""}`).then((r) => j<DrawingInfo>(r)),
   photoUrl: (id: string, file: string) => `/api/visits/${id}/photos/${encodeURIComponent(file)}`,
   dataUrl: (rel: string) => `/api/data/${rel.split("/").map(encodeURIComponent).join("/")}`,
 };

@@ -79,12 +79,13 @@ export default function HouseMap(props: {
     <svg className={"house" + (live ? " live" : "")} viewBox="0 0 640 380" role="img" aria-label="House overview">
       <defs>
         <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#141f5c" />
-          <stop offset="1" stopColor="#25348a" />
+          <stop offset="0" stopColor="#3f86d6" />
+          <stop offset="0.7" stopColor="#8fc3ef" />
+          <stop offset="1" stopColor="#cfe6f7" />
         </linearGradient>
         <linearGradient id="earth" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1a1f3d" />
-          <stop offset="1" stopColor="#10142b" />
+          <stop offset="0" stopColor="#6b4a32" />
+          <stop offset="1" stopColor="#3e2a1c" />
         </linearGradient>
         <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
           <stop offset="0" stopColor="#fff3c4" />
@@ -96,14 +97,19 @@ export default function HouseMap(props: {
           <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
         <pattern id="tiles" width="12" height="8" patternUnits="userSpaceOnUse">
-          <path d="M0 8 Q6 0 12 8" fill="none" stroke="#3b4aa8" strokeWidth="1.2" />
+          <path d="M0 8 Q6 0 12 8" fill="none" stroke="#7a2e1c" strokeWidth="1.2" />
         </pattern>
       </defs>
 
       {/* sky + sun */}
       <rect width="640" height="290" fill="url(#sky)" />
-      {Array.from({ length: 22 }, (_, i) => (
-        <circle key={i} cx={(i * 97) % 640} cy={(i * 53) % 150 + 8} r={i % 3 ? 0.8 : 1.3} fill="#fff" opacity={0.35} />
+      {/* clouds */}
+      {[[200, 40, 1], [420, 70, 0.8], [60, 150, 0.7]].map(([x, y, k], i) => (
+        <g key={i} transform={`translate(${x} ${y}) scale(${k})`} fill="#fff" opacity={0.85}>
+          <ellipse cx="0" cy="0" rx="34" ry="12" />
+          <ellipse cx="-14" cy="-8" rx="16" ry="12" />
+          <ellipse cx="10" cy="-11" rx="18" ry="14" />
+        </g>
       ))}
       <g className="sun" transform="translate(560 58)">
         <circle r="54" fill="url(#sun)" />
@@ -122,19 +128,19 @@ export default function HouseMap(props: {
 
       {/* ground + basement */}
       <rect y="290" width="640" height="90" fill="url(#earth)" />
-      <line x1="0" y1="290" x2="640" y2="290" stroke="#3e4ba0" strokeWidth="2" />
-      <path d="M0 290 h640" stroke="#22c58b" strokeOpacity="0.25" strokeWidth="6" />
+      <rect y="282" width="640" height="10" fill="#4f9a3c" />
+      <line x1="0" y1="282" x2="640" y2="282" stroke="#6cb84f" strokeWidth="2" />
 
       {/* house body */}
-      <rect x="160" y="170" width="260" height="120" fill="#1d2a78" stroke="#5566d8" strokeWidth="2" />
-      <rect x="160" y="290" width="260" height="70" fill="#151d52" stroke="#3e4ba0" strokeWidth="2" strokeDasharray="5 4" />
+      <rect x="160" y="170" width="260" height="120" fill="#efe4cf" stroke="#b9a684" strokeWidth="2" />
+      <rect x="160" y="290" width="260" height="70" fill="#8a8178" stroke="#c9c0b4" strokeWidth="2" strokeDasharray="5 4" />
       <text x="290" y="374" className="h-lbl" textAnchor="middle">BASEMENT</text>
       {/* windows + door */}
       <rect x="190" y="196" width="36" height="30" rx="3" className="win" />
       <rect x="354" y="196" width="36" height="30" rx="3" className="win" />
-      <rect x="273" y="230" width="34" height="60" rx="3" fill="#2a3a9c" stroke="#5566d8" />
+      <rect x="273" y="230" width="34" height="60" rx="3" fill="#7a5235" stroke="#5a3a24" />
       {/* roof */}
-      <polygon points="140,172 290,72 440,172" fill="#26359a" stroke="#6b7cf0" strokeWidth="2" />
+      <polygon points="140,172 290,72 440,172" fill="#b5492d" stroke="#7a2e1c" strokeWidth="2" />
       <polygon points="140,172 290,72 440,172" fill="url(#tiles)" opacity="0.7" />
       {/* PV panels on roof */}
       <g className="pv">
@@ -142,9 +148,9 @@ export default function HouseMap(props: {
           <polygon key={i} points={`${318 + i * 30},${110 + i * 20} ${344 + i * 30},${128 + i * 20} ${334 + i * 30},${135 + i * 20} ${308 + i * 30},${117 + i * 20}`} />
         ))}
       </g>
-      <rect x="232" y="88" width="18" height="40" fill="#2a3a9c" stroke="#6b7cf0" />
+      <rect x="232" y="88" width="18" height="40" fill="#9a8f86" stroke="#6e655d" />
       {/* scaffolding */}
-      <g stroke="#7b86b8" strokeWidth="1.5" opacity="0.8">
+      <g stroke="#8a8f99" strokeWidth="1.5" opacity="0.9">
         <line x1="128" y1="150" x2="128" y2="290" />
         <line x1="148" y1="150" x2="148" y2="290" />
         {[170, 200, 230, 260].map((y) => <line key={y} x1="122" y1={y} x2="154" y2={y} />)}
@@ -165,18 +171,19 @@ export default function HouseMap(props: {
         </g>
       </g>
       {/* tree + neighbour */}
-      <g opacity="0.6">
-        <rect x="605" y="190" width="40" height="100" fill="#18225f" stroke="#3e4ba0" />
-        <circle cx="470" cy="226" r="22" fill="#17604a" />
-        <rect x="467" y="244" width="6" height="46" fill="#3b2f2a" />
+      <g>
+        <rect x="605" y="190" width="40" height="92" fill="#d9cbb3" stroke="#a8977a" opacity="0.8" />
+        <rect x="467" y="244" width="6" height="40" fill="#5a3d28" />
+        <circle cx="470" cy="226" r="22" fill="#3f8a3a" />
+        <circle cx="462" cy="220" r="10" fill="#57a548" opacity="0.7" />
       </g>
       {/* homeowner + speech bubble */}
-      <rect x="14" y="44" width="116" height="56" rx="12" fill="#1d2a78" stroke="#5566d8" />
-      <path d="M44 100 l-6 16 l18 -16 z" fill="#1d2a78" stroke="#5566d8" />
-      <rect x="40" y="99" width="20" height="3" fill="#1d2a78" />
+      <rect x="14" y="44" width="116" height="56" rx="12" fill="#ffffff" fillOpacity="0.9" stroke="#8fb3e0" />
+      <path d="M44 100 l-6 16 l18 -16 z" fill="#ffffff" fillOpacity="0.9" stroke="#8fb3e0" />
+      <rect x="40" y="98" width="20" height="4" fill="#ffffff" />
       <g transform="translate(26 196)">
-        <circle cx="14" cy="38" r="10" fill="#8b97e8" />
-        <path d="M-2 94 Q14 52 30 94 Z" fill="#8b97e8" />
+        <circle cx="14" cy="38" r="10" fill="#e8b98f" />
+        <path d="M-2 86 Q14 52 30 86 Z" fill="#3c5a9a" />
       </g>
 
       {/* photos landed in zones */}

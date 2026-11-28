@@ -137,8 +137,20 @@ export interface Visit {
   /** Tavily lookups cached by query. */
   research?: Record<string, { why: string; sources: { title: string; url: string }[] }>;
   voiceNotes?: { at: string; text: string; segments: number[] }[];
+  /** F13 labelled drawings of the photos, by photo file. The SVG itself lives in runs/<id>/drawings/. */
+  drawings?: Record<string, Drawing>;
   result?: VisitResult;
   status: "idle" | "running" | "done" | "error";
   log: { at: string; step: string; msg: string }[];
   error?: string;
+}
+
+/** F13 drawing of one photo. */
+export interface Drawing {
+  status: "pending" | "done" | "error";
+  labels?: string[];
+  /** Labels that point at something a photo risk talks about, with that risk. */
+  risky?: { label: string; risk: string }[];
+  error?: string;
+  ms?: number;
 }

@@ -5,6 +5,7 @@ import { validate } from "./validate.js";
 import { research } from "./research.js";
 import { Visit } from "../types.js";
 import { saveVisit } from "../store.js";
+import { queueAllDrawings, refreshRisky } from "../f13.js";
 
 const log = (v: Visit, step: string, msg: string) => {
   v.log.push({ at: new Date().toISOString(), step, msg });
@@ -25,7 +26,11 @@ export async function runPipeline(v: Visit, opts: { reextract?: boolean } = {}) 
     log(v, "start", `${v.photos.length} photos, ${v.transcript.length} transcript segments, ${v.checklist.items.length} checklist items`);
 
     const [, claims] = await Promise.all([
-      triagePhotos(v.checklist, v.photos, v.triage, (m) => log(v, "1 · photos", m)),
+      // As soon as the photos are read, F13 starts drawing them in the background (does not block the checklist).
+      triagePhotos(v.checklist, v.photos, v.triage, (m) => log(v, "1 · photos", m)).then(() => {
+        refreshRisky(v);
+        queueAllDrawings(v);
+      }),
       reextract || !v.claims.length
         ? extractClaims(v.checklist, v.transcript).then((c) => {
             log(v, "2 · conversation", `${c.length} claims extracted`);

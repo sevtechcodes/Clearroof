@@ -14,6 +14,7 @@ import { authRouter, requireAuth, visitOwnership } from "./auth.js";
 import { runPipeline } from "./pipeline/run.js";
 import { Photo, Visit } from "./types.js";
 import { transcribe } from "./voice.js";
+import { cachedDrawing, f13Enabled, queueDrawing } from "./f13.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -256,8 +257,24 @@ app.post("/api/visits/:id/voice", aiLimiter, express.raw({ type: ["audio/*", "ap
   }
 });
 
+/** F13 drawing of a photo: the sanitised SVG when ready, else its status (and it gets queued). */
+app.get("/api/visits/:id/drawings/:file", async (req, res) => {
+  const file = safeSegment(req.params.file);
+  if (!file) return res.status(400).end();
+  const v = await getVisit(visitId(req.params.id));
+  if (!v || !v.photos.some((x) => x.file === file)) return res.status(404).json({ error: "Not found" });
+  // A drawing on disk is served even without a key (keys expire after 48 h; the demo must not).
+  const cached = await cachedDrawing(v, file);
+  if (cached && req.query.retry !== "1") return res.json(cached);
+  if (!f13Enabled()) return res.status(503).json({ error: "F13 is not configured (F13_API_KEY)." });
+  const d = v.drawings?.[file];
+  // First look queues it; a failed drawing is only retried when the user asks (?retry=1).
+  if (!d || d.status === "done" || req.query.retry === "1") queueDrawing(v, file, true);
+  res.json(v.drawings?.[file] ?? { status: "pending" });
+});
+
 app.get("/api/features", (_req, res) =>
-  res.json({ voice: !!process.env.GRADIUM_API_KEY, research: !!process.env.TAVILY_API_KEY, model: process.env.GEMINI_MODEL || "gemini-4-neon" }),
+  res.json({ f13: f13Enabled(), voice: !!process.env.GRADIUM_API_KEY, research: !!process.env.TAVILY_API_KEY, model: process.env.GEMINI_MODEL || "gemini-4-neon" }),
 );
 
 /** Re-run everything from scratch (keeps overrides). */

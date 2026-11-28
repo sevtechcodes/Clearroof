@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, Evidence, Flag, Item, ItemResult, Status, Triage, Visit } from "./api";
 import HouseMap, { Zone, ZONES, zoneOfItem } from "./HouseMap";
+import House3D from "./House3D";
+import { DrawingLabels, DrawingView, useDrawing, WipeView } from "./Drawing";
 import VoiceNote from "./VoiceNote";
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -33,6 +35,7 @@ export default function VisitView({ id }: { id: string }) {
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<string | null>(null);
   const [zone, setZone] = useState<Zone | null>(null);
+  const [view3d, setView3d] = useState(true);
   const prev = useRef<Visit["result"] | null>(null);
 
   const load = () => api.visit(id).then(setV, (e) => setErr(e.message));
@@ -145,9 +148,19 @@ export default function VisitView({ id }: { id: string }) {
       ) : (
         <>
           <div className="hero-row">
-          <div className="house-card">
-            <HouseMap visit={v} active={zone} onZone={setZone} onPhoto={setLightbox} />
-            <div className="house-hint">{zone ? <>Showing <b>{ZONES[zone].label}</b> · <button className="link light" onClick={() => setZone(null)}>show all</button></> : "Tap a zone to focus the checklist"}</div>
+          <div className={"house-card" + (view3d ? " is3d" : "")}>
+            {view3d ? (
+              <House3D visit={v} active={zone} onZone={setZone} onPhoto={setLightbox} onSetItem={(itemId, value) => act(api.setItem(id, itemId, { value }))} />
+            ) : (
+              <>
+                <HouseMap visit={v} active={zone} onZone={setZone} onPhoto={setLightbox} />
+                <div className="house-hint">{zone ? <>Showing <b>{ZONES[zone].label}</b> · <button className="link light" onClick={() => setZone(null)}>show all</button></> : "Tap a zone to focus the checklist"}</div>
+              </>
+            )}
+            <div className="view-switch">
+              <button className={view3d ? "on" : ""} onClick={() => setView3d(true)}>3D</button>
+              <button className={!view3d ? "on" : ""} onClick={() => setView3d(false)}>2D</button>
+            </div>
           </div>
           <div className="ov-col">
           <div className="overview">
@@ -631,11 +644,30 @@ function Lightbox({ v, file, onClose, onNav }: { v: Visit; file: string; onClose
     return () => removeEventListener("keydown", k);
   });
   const slotLabel = (id: string) => v.checklist.items.find((i) => i.id === id)?.label ?? id;
+  // Photo ↔ F13 drawing. The mode survives paging through photos.
+  const [mode, setMode] = useState<"photo" | "compare" | "drawing">("compare");
+  const [blueprint, setBlueprint] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
+  const { d, retry } = useDrawing(v.id, file, true);
   return (
     <div className="lb" onClick={onClose}>
       <div className="lb-box" onClick={(e) => e.stopPropagation()}>
-        <div className="lb-img">
-          <img src={api.photoUrl(v.id, file)} />
+        <div className={"lb-img mode-" + mode + (blueprint ? " blueprint" : "")}>
+          {mode === "photo" && <img src={api.photoUrl(v.id, file)} />}
+          {mode === "compare" && <WipeView photoUrl={api.photoUrl(v.id, file)} d={d} highlight={hover} onRetry={retry} />}
+          {mode === "drawing" && <div className="lb-drawing"><DrawingView d={d} highlight={hover} onRetry={retry} /></div>}
+          <div className="lb-modes">
+            {(["photo", "compare", "drawing"] as const).map((m) => (
+              <button key={m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
+                {m === "photo" ? "📷 Photo" : m === "compare" ? "⇆ Compare" : <>✏ Drawing{d?.risky?.length ? <i className="lb-dot" /> : null}</>}
+              </button>
+            ))}
+            {mode !== "photo" && (
+              <button className={"lb-style" + (blueprint ? " on" : "")} onClick={() => setBlueprint((b) => !b)} title="Restyle the vector drawing">
+                📐 Blueprint
+              </button>
+            )}
+          </div>
           <button className="lb-nav l" onClick={() => go(-1)}>‹</button>
           <button className="lb-nav r" onClick={() => go(1)}>›</button>
         </div>
@@ -672,6 +704,7 @@ function Lightbox({ v, file, onClose, onNav }: { v: Visit; file: string; onClose
               )}
             </>
           ) : <p className="muted">Not analysed yet.</p>}
+          <DrawingLabels d={d} onHover={(l) => (setHover(l), l && mode === "photo" && setMode("compare"))} />
         </div>
       </div>
     </div>
