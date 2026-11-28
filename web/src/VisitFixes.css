@@ -66,7 +66,7 @@
 .zp-asks li { padding: 8px 10px; border-radius: 8px; background: #eef6ff; color: #123a72; }
 /* "Ready to sign" per section */
 .seg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.seg-head h3 { margin: 14px 0 2px; }
+.seg-head h3 { margin: 10px 0 2px; }
 .sec-badge { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: var(--gray-bg, #eff1f6); color: var(--muted, #667085); white-space: nowrap; }
 .sec-badge.ready { background: var(--ok-bg, #e5f6ee); color: var(--ok, #0f8a5f); }
 .seg { white-space: nowrap; }
@@ -99,8 +99,8 @@ svg.house text.z-lbl { fill: #10203f; stroke: rgba(255, 255, 255, 0.92); stroke-
 /* Section headings: icon tile + accent colour per section. */
 .sec-icon { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; font-size: 14px; line-height: 1; flex-shrink: 0;
   background: color-mix(in srgb, var(--sec, #667085) 16%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sec, #667085) 35%, transparent); }
-.segment h3.sec-title { display: flex; align-items: center; gap: 10px; font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--ink, #1d2433); margin: 16px 0 6px; }
-.segment h3.sec-title .sec-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 18px; }
+.segment h3.sec-title { display: flex; align-items: center; gap: 8px; font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink, #1d2433); margin: 10px 0 4px; }
+.segment h3.sec-title .sec-icon { width: 28px; height: 28px; border-radius: 8px; font-size: 15px; }
 
 /* existing lines between floors (context only) and isolator switches */
 .house .risers path { fill: none; stroke: #6b7280; stroke-width: 2; stroke-dasharray: 4 3; opacity: 0.55; }
