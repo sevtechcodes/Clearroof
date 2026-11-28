@@ -346,57 +346,68 @@ export default function VisitView({ id }: { id: string }) {
                 ))}
               </div>
             </div>
-            <div className="ov-actions">
-              {todoCount > 0 && (
-                <button className="btn primary" disabled={running} onClick={() => setFollowUp(true)} title="Photos to take, questions to ask and answers to confirm">
-                  Fill the gaps
-                </button>
-              )}
-              <a
-                className={"btn ghost" + (running || v.status === "error" ? " disabled" : "")}
-                href={`?visit=${encodeURIComponent(v.id)}&report=1`}
-                target="_blank"
-                rel="noreferrer"
-                title="A printable report for the planner (save as PDF)"
-              >
-                📄 Planner report
-              </a>
-              <AddPhotoButton
-                disabled={running}
-                onFiles={(list) =>
-                  act(
-                    shrinkAll(list).then((small) => {
-                      const fd = new FormData();
-                      small.forEach((f) => fd.append("photos", f));
-                      return api.addPhotos(id, fd);
-                    }),
-                  )
-                }
-                onLibrary={async (images) => {
-                  const fd = new FormData();
-                  fd.append("sampleImages", JSON.stringify(images));
-                  await act(api.addPhotos(id, fd));
-                }}
-              />
-              <VoiceNote
-                disabled={running}
-                onDone={async (wav) => {
-                  // Lock the page before the upload: transcription can take a while.
-                  setPending(String(runsOf(v)));
-                  try {
-                    const r = await api.voice(id, wav);
-                    showToast(`Heard: “${r.text.length > 80 ? r.text.slice(0, 80) + "…" : r.text}”`);
-                  } catch (e) {
-                    setErr((e as Error).message);
-                    setPending(null);
+            <div className="ov-steps">
+              <div className="ov-step">
+                <div className="ov-step-label"><span>1</span> Complete</div>
+                <div className="ov-actions">
+                {todoCount > 0 && (
+                  <button className="btn primary" disabled={running} onClick={() => setFollowUp(true)} title="Photos to take, questions to ask and answers to confirm">
+                    Fill the gaps
+                  </button>
+                )}
+                <AddPhotoButton
+                  disabled={running}
+                  onFiles={(list) =>
+                    act(
+                      shrinkAll(list).then((small) => {
+                        const fd = new FormData();
+                        small.forEach((f) => fd.append("photos", f));
+                        return api.addPhotos(id, fd);
+                      }),
+                    )
                   }
-                }}
-              />
-              <button className="btn ghost" disabled={running} onClick={() => act(api.rerun(id))} title="Analyse the photos and conversation again (your corrections are kept)">
-                ↻ Re-run
-              </button>
-              <button className="btn ghost" disabled={running || v.status === "error"} onClick={exportJson} title="The filled checklist in Reonic's format (item and option ids), with evidence and findings">
-                ⬇ Export for Reonic (JSON)
+                  onLibrary={async (images) => {
+                    const fd = new FormData();
+                    fd.append("sampleImages", JSON.stringify(images));
+                    await act(api.addPhotos(id, fd));
+                  }}
+                />
+                <VoiceNote
+                  disabled={running}
+                  onDone={async (wav) => {
+                    // Lock the page before the upload: transcription can take a while.
+                    setPending(String(runsOf(v)));
+                    try {
+                      const r = await api.voice(id, wav);
+                      showToast(`Heard: “${r.text.length > 80 ? r.text.slice(0, 80) + "…" : r.text}”`);
+                    } catch (e) {
+                      setErr((e as Error).message);
+                      setPending(null);
+                    }
+                  }}
+                />
+                </div>
+                <div className="ov-hint">The checklist updates automatically after every photo, voice note or answer.</div>
+              </div>
+              <div className="ov-step">
+                <div className="ov-step-label"><span>2</span> Share</div>
+                <div className="ov-actions">
+                <a
+                  className={"btn ghost" + (running || v.status === "error" ? " disabled" : "")}
+                  href={`?visit=${encodeURIComponent(v.id)}&report=1`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="A printable report for the planner (save as PDF)"
+                >
+                  📄 Planner report
+                </a>
+                <button className="btn ghost" disabled={running || v.status === "error"} onClick={exportJson} title="The filled checklist in Reonic's format (item and option ids), with evidence and findings">
+                  ⬇ Export for Reonic (JSON)
+                </button>
+                </div>
+              </div>
+              <button className="link ov-rerun" disabled={running} onClick={() => act(api.rerun(id))} title="Analyse all photos and the whole conversation again. Your corrections are kept.">
+                ↻ Start over: analyse everything again
               </button>
             </div>
           </div>

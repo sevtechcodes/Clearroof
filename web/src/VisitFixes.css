@@ -117,3 +117,11 @@ svg.house text.z-lbl { fill: #10203f; stroke: rgba(255, 255, 255, 0.92); stroke-
 .ov-actions a.btn { text-decoration: none; }
 .ov-col .overview .ov-text { flex: 0 0 auto; }
 .ov-col .overview .ov-actions { margin-top: 4px; }
+/* Summary actions as a flow: 1 Complete → 2 Share, start-over link last */
+.ov-steps { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.ov-step { display: flex; flex-direction: column; gap: 6px; }
+.ov-step-label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted, #667085); }
+.ov-step-label span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft, #eef0ff); color: var(--brand-2, #3a4ff0); font-size: 11px; letter-spacing: 0; }
+.ov-hint { font-size: 12.5px; color: var(--muted, #667085); }
+.ov-rerun { align-self: flex-start; padding: 0; font-size: 13px; color: var(--muted, #667085); }
+.ov-rerun:hover:not(:disabled) { color: var(--ink, #1d2433); }
