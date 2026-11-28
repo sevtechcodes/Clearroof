@@ -14,9 +14,10 @@ export const ZONES: Record<Zone, { label: string; icon: string; x: number; y: nu
 
 export function zoneOfText(text: string): Zone {
   const t = text.toLowerCase();
-  if (/outdoor|distance|neighbo|heat pump location|hp_location|garden|outdoor unit|terrace/.test(t)) return "hp";
+  if (/outdoor|outside|distance|neighbo|heat pump location|hp_location|garden|outdoor unit|terrace/.test(t)) return "hp";
+  if (/wall penetration|indoor|core hole|nameplate|passage|boiler room/.test(t)) return "heating";
   if (/roof|tile|module|shading|dormer|skylight|chimney|rafter|pv: roof/.test(t)) return "roof";
-  if (/meter|fuse|electric|connection box|grid|wallbox|inverter|cabinet/.test(t)) return "meter";
+  if (/meter|fuse|electric|connection box|grid|wallbox|inverter|cabinet|14a|control box|power of attorney|existing pv|balcony solar/.test(t)) return "meter";
   if (/heat|boiler|hot water|heating|radiator|tank|gas|oil/.test(t)) return "heating";
   if (/scaffold|building|access|facade|stair|door|exterior|driveway/.test(t)) return "building";
   return "customer";

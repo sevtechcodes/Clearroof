@@ -1,4 +1,5 @@
 import { quoteIsGrounded } from "../transcript.js";
+import { isVisible } from "../checklist.js";
 import { Checklist, Evidence, Flag, ItemResult, PhotoTriage, TranscriptSegment, Visit, VisitResult } from "../types.js";
 
 /**
@@ -28,11 +29,26 @@ export function validate(
   const items: Record<string, ItemResult> = {};
   const flags: Flag[] = [];
 
+  // Answers known so far (human corrections win), used to evaluate Reonic's show/hide conditions.
+  const byId = new Map(checklist.items.map((i) => [i.id, i]));
+  const answers: Record<string, unknown> = {};
+  for (const i of checklist.items) answers[i.id] = overrides[i.id]?.value ?? fused.items[i.id]?.value;
+
   for (const item of checklist.items) {
     if (item.type === "Title" || item.type === "Description") continue;
 
+    if (item.conditions?.length && !isVisible(item, answers, byId)) {
+      items[item.id] = { value: null, status: "skipped", evidence: [], note: "Hidden by a condition in the checklist, so not filled out." };
+      continue;
+    }
+
     if (item.type === "Signature") {
-      items[item.id] = { value: null, status: "skipped", evidence: [], note: "Signed by a person, not filled by AI." };
+      items[item.id] = {
+        value: null,
+        status: "skipped",
+        evidence: [],
+        note: `Signed by ${item.signer === "Customer" ? "the customer" : item.signer === "User" ? "the consultant" : "a person"} on site, never filled by AI.`,
+      };
       continue;
     }
 

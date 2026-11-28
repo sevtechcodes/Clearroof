@@ -15,6 +15,13 @@ Rules:
 - "quote" must be copied VERBATIM from the segment text (a short span, max ~20 words).
 - If the homeowner sounds unsure ("I think", "maybe", "not sure"), lower the confidence.
 - If the conversation gives two different answers for the same item, return both as separate claims.
+- Speakers may be unnamed ("Speaker 1", "Speaker 2", …). Work out the roles: the consultant asks the questions, measures and
+  explains; the homeowner(s) answer. Several family members may speak.
+- A later correction beats an earlier guess: a measured value ("seven forty", "the drone says twenty-eight degrees"),
+  a nameplate or an invoice beats a homeowner's estimate. Return the corrected value with high confidence and the earlier
+  guess as a separate, low-confidence claim.
+- Numbers are often spoken as words ("one ninety-two", "seventy-six clear"); write them as numbers with units in Freetext answers.
+- Meter numbers are spelled out ("one E S Y, one one six one, …"): join them into one string, e.g. "1ESY1161204937".
 
 Return JSON: { "claims": [ { "itemId": "...", "value": ..., "segment": <segment number>, "quote": "...", "confidence": 0.0-1.0 } ] }`;
 

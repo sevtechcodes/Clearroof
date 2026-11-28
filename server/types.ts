@@ -25,9 +25,32 @@ export interface ChecklistItem {
   block: string;
   segment: string;
   options: string[];
+  /** Reonic part ids, parallel to `options` (Radio / Checkbox), so answers can be exported in Reonic's format. */
+  optionIds?: string[];
   description?: string;
-  /** Raw condition from the schema, kept for display / later evaluation. */
+  required?: boolean;
+  /** For an Image slot: the Reonic item and part it belongs to. */
+  parentId?: string;
+  partId?: string;
+  maxAttachments?: number;
+  /** Signature: who signs (User / Customer / Other). */
+  signer?: string;
+  /** Show/hide conditions inherited from block, segment and item (all must allow the item to show). */
+  conditions?: ItemCondition[];
+  /** Raw condition from a non-Reonic schema, kept for display. */
   condition?: unknown;
+}
+
+/** Reonic conditionalAction, resolved to the referenced item and option text. */
+export interface ItemCondition {
+  action: "show" | "hide";
+  itemId: string;
+  partId: string;
+  /** Option text of the referenced Radio/Checkbox part, if known. */
+  partText?: string;
+  filled: boolean;
+  /** Where the condition was defined. */
+  level: "block" | "segment" | "item";
 }
 
 export interface Checklist {

@@ -1,4 +1,4 @@
-import { Checklist, ChecklistItem, ITEM_TYPES, ItemType } from "./types.js";
+import { Checklist, ChecklistItem, ITEM_TYPES, ItemCondition, ItemType } from "./types.js";
 
 /**
  * Flatten any checklist JSON built from Reonic's building blocks into a list of items.
@@ -7,6 +7,127 @@ import { Checklist, ChecklistItem, ITEM_TYPES, ItemType } from "./types.js";
  * pipeline work for other checklists built from the same blocks (stretch goal).
  */
 export function normalizeChecklist(raw: unknown, name = "checklist"): Checklist {
+  if (isReonicChecklist(raw)) return normalizeReonic(raw, name);
+  return normalizeGeneric(raw, name);
+}
+
+/* ------------------------------------------------------------------ */
+/* Reonic's checklist format (see checklist.types.ts from the challenge) */
+/* ------------------------------------------------------------------ */
+
+type RPart = { id: string; text?: string; title?: string; description?: string; required?: boolean; maxAttachments?: number };
+type RCond = { action: "show" | "hide"; condition: { type: string; filled: boolean; itemId: string; partId: string } };
+type RItem = {
+  id: string;
+  type: string;
+  title?: string;
+  description?: string;
+  required?: boolean;
+  parts?: RPart[];
+  signingPersonType?: string;
+  conditionalAction?: RCond;
+};
+type RChecklist = {
+  name?: string;
+  type?: string;
+  blocks: { name: string; conditionalAction?: RCond; segments: { name: string; conditionalAction?: RCond; items: RItem[] }[] }[];
+};
+
+function isReonicChecklist(raw: unknown): raw is RChecklist {
+  const r = raw as RChecklist;
+  // Reonic's own field names: blocks/segments have `name`, items have `title`, options live in `parts`.
+  return (
+    !!r &&
+    Array.isArray(r.blocks) &&
+    r.blocks.length > 0 &&
+    r.blocks.every(
+      (b) =>
+        typeof b?.name === "string" &&
+        Array.isArray(b.segments) &&
+        b.segments.every((sg) => typeof sg?.name === "string" && Array.isArray(sg.items) && sg.items.every((it) => typeof it?.id === "string" && "title" in it)),
+    )
+  );
+}
+
+/**
+ * Exact mapping of Reonic's format:
+ *  - Radio/Checkbox options come from parts[].text (part ids kept for export)
+ *  - every Image part is its own upload slot ("Photos of the current heating system" → system + nameplate)
+ *  - conditionalAction on block, segment and item is inherited down to each item
+ *  - display-only installation items (PlannedLayout, Datasheets, …) are skipped
+ */
+function normalizeReonic(raw: RChecklist, fallbackName: string): Checklist {
+  const items: ChecklistItem[] = [];
+  const partText = new Map<string, string>();
+  for (const b of raw.blocks) for (const sg of b.segments) for (const it of sg.items) for (const p of it.parts ?? []) if (p.text) partText.set(p.id, p.text);
+
+  const cond = (c: RCond | undefined, level: ItemCondition["level"]): ItemCondition[] =>
+    c?.condition?.type === "partFilled"
+      ? [{ action: c.action, itemId: c.condition.itemId, partId: c.condition.partId, partText: partText.get(c.condition.partId), filled: c.condition.filled, level }]
+      : [];
+
+  for (const b of raw.blocks) {
+    for (const sg of b.segments) {
+      const inherited = [...cond(b.conditionalAction, "block"), ...cond(sg.conditionalAction, "segment")];
+      for (const it of sg.items) {
+        const type = ITEM_TYPES.find((t) => t === it.type);
+        if (!type) continue; // PlannedLayout, Datasheets, ComponentList, CircuitPlan: nothing to fill
+        const conditions = [...inherited, ...cond(it.conditionalAction, "item")];
+        const base = { block: b.name, segment: sg.name, conditions: conditions.length ? conditions : undefined };
+        if (type === "Image") {
+          const parts = it.parts?.length ? it.parts : [{ id: "slot", title: it.title, required: it.required }];
+          for (const p of parts) {
+            items.push({
+              ...base,
+              id: `${it.id}__${p.id}`,
+              type,
+              label: parts.length > 1 && p.title ? `${it.title}: ${p.title}` : it.title ?? p.title ?? "",
+              description: [it.description, p.description].filter(Boolean).join(" · ") || undefined,
+              options: [],
+              required: p.required,
+              parentId: it.id,
+              partId: p.id,
+              maxAttachments: p.maxAttachments,
+            });
+          }
+          continue;
+        }
+        items.push({
+          ...base,
+          id: it.id,
+          type,
+          label: it.title ?? "",
+          description: it.description || undefined,
+          options: (it.parts ?? []).map((p) => p.text ?? "").filter(Boolean),
+          optionIds: it.parts?.length ? it.parts.map((p) => p.id) : undefined,
+          required: it.required,
+          signer: it.signingPersonType,
+        });
+      }
+    }
+  }
+  return { name: raw.name || fallbackName, items };
+}
+
+/** Is this item visible, given the answers so far? Implements Reonic's partFilled show/hide rule. */
+export function isVisible(item: ChecklistItem, answers: Record<string, unknown>, byId: Map<string, ChecklistItem>): boolean {
+  for (const c of item.conditions ?? []) {
+    const ref = byId.get(c.itemId);
+    const v = answers[c.itemId];
+    const text = c.partText ?? (ref && ref.optionIds ? ref.options[ref.optionIds.indexOf(c.partId)] : undefined);
+    const filled = text !== undefined && (Array.isArray(v) ? v.includes(text) : v === text);
+    const holds = filled === c.filled;
+    if (c.action === "show" && !holds) return false;
+    if (c.action === "hide" && holds) return false;
+  }
+  return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Generic fallback: any JSON built from the same building blocks       */
+/* ------------------------------------------------------------------ */
+
+function normalizeGeneric(raw: unknown, name: string): Checklist {
   const items: ChecklistItem[] = [];
   const seen = new Set<string>();
 
@@ -14,7 +135,7 @@ export function normalizeChecklist(raw: unknown, name = "checklist"): Checklist 
     String(n.label ?? n.title ?? n.name ?? n.question ?? n.text ?? n.heading ?? "").trim();
 
   const optionsOf = (n: Record<string, unknown>): string[] => {
-    const raw = n.options ?? n.choices ?? n.values ?? n.answers;
+    const raw = n.options ?? n.choices ?? n.values ?? n.answers ?? n.parts;
     if (!Array.isArray(raw)) return [];
     return raw
       .map((o) =>

@@ -9,7 +9,8 @@
       "value": "Other",
       "status": [
         "filled",
-        "needs_human"
+        "needs_human",
+        "conflict"
       ]
     },
     "scaffolding_possible": {

@@ -20,7 +20,10 @@
       "status": "filled"
     },
     "meter_cabinet_replacement": {
-      "value": "No",
+      "oneOf": [
+        "No",
+        "Not sure"
+      ],
       "status": [
         "filled",
         "needs_human"

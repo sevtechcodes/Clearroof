@@ -17,10 +17,12 @@ import { validate } from "./pipeline/validate.js";
 import { model } from "./gemini.js";
 import { Photo, VisitResult } from "./types.js";
 
-const CASES = path.resolve("data/cases");
+// Public test cases + private ones built on Reonic's data (data/reonic is git-ignored).
+const CASE_ROOTS = [path.resolve("data/cases"), path.resolve("data/reonic/cases")];
 const filter = process.argv[2] ?? "";
 
-const norm = (x: unknown) => JSON.stringify(Array.isArray(x) ? [...x].map(String).sort() : x).toLowerCase();
+const norm = (x: unknown) => JSON.stringify(Array.isArray(x) ? [...x].map(String).sort() : x).toLowerCase().replace(/[–—]/g, "-");
+const squash = (x: unknown) => String(Array.isArray(x) ? x.join(" ") : x ?? "").toLowerCase().replace(/[\s.,]/g, "");
 
 interface Check { name: string; pass: boolean; got: string; want: string }
 
@@ -29,7 +31,21 @@ function score(expected: any, r: VisitResult): Check[] {
   for (const [id, exp] of Object.entries<any>(expected.items ?? {})) {
     const got = r.items[id];
     if (exp.value !== undefined)
-      checks.push({ name: `${id} value`, pass: !!got && norm(got.value) === norm(exp.value), got: JSON.stringify(got?.value), want: JSON.stringify(exp.value) });
+      checks.push({ name: `${exp._q ?? id} value`, pass: !!got && norm(got.value) === norm(exp.value), got: JSON.stringify(got?.value), want: JSON.stringify(exp.value) });
+    if (exp.oneOf)
+      checks.push({
+        name: `${exp._q ?? id} value`,
+        pass: !!got && exp.oneOf.some((v: unknown) => norm(v) === norm(got.value)),
+        got: JSON.stringify(got?.value),
+        want: `one of ${JSON.stringify(exp.oneOf)}`,
+      });
+    if (exp.includes)
+      checks.push({
+        name: `${exp._q ?? id} contains`,
+        pass: !!got && exp.includes.every((k: string) => squash(got.value).includes(squash(k))),
+        got: JSON.stringify(got?.value)?.slice(0, 80),
+        want: JSON.stringify(exp.includes),
+      });
     if (exp.status !== undefined) {
       const allowed = Array.isArray(exp.status) ? exp.status : [exp.status];
       checks.push({ name: `${id} status`, pass: allowed.includes(got?.status), got: String(got?.status), want: allowed.join("|") });
@@ -52,12 +68,17 @@ function score(expected: any, r: VisitResult): Check[] {
   return checks;
 }
 
-const dirs = (await fs.readdir(CASES)).filter((d) => d.includes(filter));
+const dirs: string[] = [];
+for (const root of CASE_ROOTS) {
+  const names = await fs.readdir(root).catch(() => [] as string[]);
+  for (const n of names) if (n.includes(filter)) dirs.push(path.join(root, n));
+}
 let total = 0, passed = 0;
 console.log(`model: ${model()}\n`);
 
-for (const d of dirs) {
-  const dir = path.join(CASES, d);
+const rows: { name: string; ok: number; n: number; secs: string }[] = [];
+for (const dir of dirs) {
+  const d = path.basename(dir);
   const files = await fs.readdir(dir);
   const tFile = files.find((f) => /^transcript\./.test(f));
   const checklist = normalizeChecklist(JSON.parse(await fs.readFile(path.join(dir, "checklist.json"), "utf8")), d);
@@ -80,10 +101,12 @@ for (const d of dirs) {
 
   const checks = score(expected, result);
   const ok = checks.filter((c) => c.pass).length;
+  rows.push({ name: d, ok, n: checks.length, secs });
   total += checks.length;
   passed += ok;
   console.log(`■ ${d}: ${ok}/${checks.length} checks passed (${secs}s)`);
   for (const c of checks) console.log(`   ${c.pass ? "✓" : "✗"} ${c.name}${c.pass ? "" : `  got ${c.got}  want ${c.want}`}`);
   console.log(`   flags:\n${result.flags.map((f) => `     [${f.level}/${f.kind}] ${f.text}`).join("\n")}\n`);
 }
+console.log(rows.map((r) => `${r.name.padEnd(36)} ${String(r.ok).padStart(3)}/${r.n}  ${r.secs}s`).join("\n"));
 console.log(`TOTAL ${passed}/${total} (${total ? Math.round((100 * passed) / total) : 0}%)`);

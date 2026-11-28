@@ -18,7 +18,7 @@ export function normalizeTranscript(input: string): TranscriptSegment[] {
       return arr.map((s, i) => ({
         index: typeof s.index === "number" ? s.index : typeof s.id === "number" ? s.id : i,
         speaker: String(s.speaker ?? s.role ?? s.name ?? s.participant ?? "Speaker"),
-        time: s.timestamp ?? s.time ?? s.start ?? s.startTime ?? undefined,
+        time: s.timestamp ?? s.time ?? s.start ?? s.startTime ?? (typeof s.timeSeconds === "number" ? clock(s.timeSeconds) : undefined),
         text: String(s.text ?? s.content ?? s.message ?? s.transcript ?? ""),
       }));
     } catch {
@@ -37,6 +37,12 @@ export function normalizeTranscript(input: string): TranscriptSegment[] {
   }
   return segs;
 }
+
+const clock = (sec: number) => {
+  const t = Math.round(sec);
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60;
+  return (h ? `${h}:` : "") + `${String(m).padStart(h ? 2 : 1, "0")}:${String(x).padStart(2, "0")}`;
+};
 
 export function transcriptText(segs: TranscriptSegment[]): string {
   return segs.map((s) => `#${s.index} ${s.time ? `[${s.time}] ` : ""}${s.speaker}: ${s.text}`).join("\n");

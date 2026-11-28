@@ -602,7 +602,8 @@ function Transcript({ v, focus }: { v: Visit; focus: Focus }) {
     ref.current?.querySelector(".focus")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [focus]);
   if (!v.transcript.length) return <p className="muted pad">No conversation for this visit.</p>;
-  const isConsultant = (s: string) => /consult|install|sales|tech|berater/i.test(s);
+  // Named transcripts say "Consultant"; Reonic's say "Speaker 1" (the consultant opens the visit).
+  const isConsultant = (s: string) => /consult|install|sales|tech|berater|^speaker 1$/i.test(s);
   return (
     <div className="transcript" ref={ref}>
       {v.transcript.map((s) => {
