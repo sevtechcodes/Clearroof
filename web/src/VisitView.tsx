@@ -76,6 +76,17 @@ export default function VisitView({ id }: { id: string }) {
   const [has3d, setHas3d] = useState(() => webglAvailable());
   const [view3d, setView3d] = useState(has3d);
   const [allCritical, setAllCritical] = useState(false);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const saveName = async () => {
+    if (nameDraft === null) return;
+    try {
+      const r = await api.renameVisit(id, nameDraft);
+      setV((x) => (x ? { ...x, name: r.name ?? undefined } : x));
+      setNameDraft(null);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
   const prev = useRef<Visit["result"] | null>(null);
 
   const load = () =>
@@ -248,6 +259,22 @@ export default function VisitView({ id }: { id: string }) {
           <div className="overview">
             <Ring pct={readiness} />
             <div className="ov-text">
+              <div className="vname">
+                {nameDraft === null ? (
+                  <>
+                    <b>{v.name || "Untitled visit"}</b>
+                    <button className="link" onClick={() => setNameDraft(v.name ?? "")} aria-label="Rename visit">
+                      ✎ {v.name ? "Rename" : "Add customer or address"}
+                    </button>
+                  </>
+                ) : (
+                  <form onSubmit={(e) => (e.preventDefault(), saveName())} className="row">
+                    <input autoFocus maxLength={120} value={nameDraft} placeholder="Customer or address" onChange={(e) => setNameDraft(e.target.value)} />
+                    <button className="btn primary sm">Save</button>
+                    <button type="button" className="btn ghost sm" onClick={() => setNameDraft(null)}>Cancel</button>
+                  </form>
+                )}
+              </div>
               <div className="ov-title">{title}</div>
               <div className="muted sm">
                 {readiness}% answered · {v.photos.length} photo{v.photos.length === 1 ? "" : "s"} · {v.transcript.length ? `conversation (${v.transcript.length} lines)` : "no conversation"}

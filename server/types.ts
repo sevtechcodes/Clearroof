@@ -131,6 +131,8 @@ export interface VisitResult {
 
 export interface Visit {
   id: string;
+  /** Customer or address, e.g. "Fischer · Lindenweg 4". Optional, editable. */
+  name?: string;
   createdAt: string;
   checklist: Checklist;
   photos: Photo[];

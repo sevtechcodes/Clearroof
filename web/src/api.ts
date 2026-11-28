@@ -46,6 +46,8 @@ export interface Triage {
 
 export interface Visit {
   id: string;
+  name?: string;
+  createdAt?: string;
   checklist: { name: string; items: Item[] };
   photos: { file: string }[];
   transcript: { index: number; speaker: string; time?: string; text: string }[];
@@ -88,7 +90,26 @@ async function j<T>(r: Response): Promise<T> {
   return body as T;
 }
 
+/** One card in "My visits". */
+export interface VisitSummary {
+  id: string;
+  name?: string;
+  createdAt: string;
+  status: "idle" | "running" | "done" | "error";
+  checklist: string;
+  photos: number;
+  cover?: string;
+  answered: number;
+  open: number;
+  critical: number;
+}
+
 export const api = {
+  visits: () => fetch("/api/visits").then((r) => j<VisitSummary[]>(r)),
+  renameVisit: (id: string, name: string) =>
+    fetch(`/api/visits/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }).then((r) =>
+      j<{ name: string | null }>(r),
+    ),
   samples: () => fetch("/api/samples").then((r) => j<Samples>(r)),
   createVisit: (fd: FormData) => fetch("/api/visits", { method: "POST", body: fd }).then((r) => j<{ id: string }>(r)),
   visit: (id: string) => fetch(`/api/visits/${id}`).then((r) => j<Visit>(r)),

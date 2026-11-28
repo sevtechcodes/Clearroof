@@ -16,3 +16,23 @@
   .house-card canvas { max-width: 100% !important; }
 }
 .case-noimg { grid-column: 1 / -1; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--muted, #667085); background: repeating-linear-gradient(135deg, #f3f5fa 0 10px, #eef1f7 10px 20px); }
+
+/* My visits */
+.mine-head { display: flex; justify-content: space-between; align-items: baseline; }
+.mine-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.mine-card { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; text-align: left; padding: 10px; border: 1px solid var(--line, #e3e7f0); border-radius: 12px; background: #fff; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+.mine-card:hover { border-color: var(--brand-2, #3a4ff0); box-shadow: 0 4px 16px rgba(16, 24, 40, 0.06); }
+.mine-cover { width: 72px; height: 56px; border-radius: 8px; overflow: hidden; background: #eef1f7; display: grid; place-items: center; font-size: 22px; }
+.mine-cover img { width: 100%; height: 100%; object-fit: cover; }
+.mine-title { font-weight: 700; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mine-stats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.mine-stats .chip { font-size: 11px; padding: 2px 8px; }
+.visit-name { display: flex; flex-direction: column; gap: 6px; max-width: 520px; margin: 0 0 14px; font-size: 13px; font-weight: 600; color: var(--ink-2, #344054); }
+.visit-name input { border: 1px solid var(--line, #e3e7f0); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 15px; font-weight: 400; }
+.visit-name input:focus { outline: 3px solid var(--brand-soft, #eef0ff); border-color: var(--brand-2, #3a4ff0); }
+/* Visit name in the review header */
+.vname { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.vname b { font-size: 13px; color: var(--muted, #667085); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.vname button.link { font-size: 12px; }
+.vname input { font: inherit; font-size: 14px; border: 1px solid var(--line, #e3e7f0); border-radius: 8px; padding: 5px 8px; min-width: 260px; }
+.case-body { padding-right: 72px; }

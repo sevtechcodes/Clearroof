@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, Samples, SavedConversation } from "./api";
+import { api, Samples, SavedConversation, VisitSummary } from "./api";
 import HouseMap from "./HouseMap";
 import VoiceNote, { toWav } from "./VoiceNote";
 import Camera from "./Camera";
@@ -49,6 +49,12 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
   const [uploads, setUploads] = useState<File[]>([]);
   const [busy, setBusy] = useState<string | false>(false);
   const [error, setError] = useState("");
+  const [visitName, setVisitName] = useState("");
+  const [mine, setMine] = useState<VisitSummary[] | null>(null);
+  const [showAllMine, setShowAllMine] = useState(false);
+  useEffect(() => {
+    api.visits().then(setMine, () => setMine([]));
+  }, []);
   const [drag, setDrag] = useState(false);
   const [libOpen, setLibOpen] = useState(false);
   const [camOpen, setCamOpen] = useState(false);
@@ -89,6 +95,7 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
     const f = caseFiles(c);
     const fd = new FormData();
     fd.append("checklist", f.checklist);
+    fd.append("name", caseTitle(c));
     if (f.transcript) fd.append("transcript", f.transcript);
     fd.append("sampleImages", JSON.stringify(f.images));
     start(fd, c);
@@ -114,6 +121,7 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
 
   const submit = async () => {
     const fd = new FormData();
+    if (visitName.trim()) fd.append("name", visitName.trim());
     if (checklistFile) fd.append("checklistFile", checklistFile);
     else fd.append("checklist", checklist);
     if (transcriptText.trim()) {
@@ -203,6 +211,48 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
 
       {error && <div className="alert">{error}</div>}
 
+      {!!mine?.length && (
+        <section className="cases mine">
+          <div className="mine-head">
+            <h2>My visits</h2>
+            {mine.length > 6 && (
+              <button className="link" onClick={() => setShowAllMine((x) => !x)}>
+                {showAllMine ? "Show fewer" : `Show all ${mine.length}`}
+              </button>
+            )}
+          </div>
+          <div className="mine-grid">
+            {(showAllMine ? mine : mine.slice(0, 6)).map((m) => (
+              <button key={m.id} className="mine-card" onClick={() => onCreated(m.id)}>
+                <div className="mine-cover">
+                  {m.cover ? <img src={api.photoUrl(m.id, m.cover)} alt="" loading="lazy" /> : <span>💬</span>}
+                </div>
+                <div className="mine-body">
+                  <div className="mine-title">{m.name || "Untitled visit"}</div>
+                  <div className="muted sm">
+                    {new Date(m.createdAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} ·{" "}
+                    {m.photos} photo{m.photos === 1 ? "" : "s"}
+                  </div>
+                  <div className="mine-stats">
+                    {m.status === "running" ? (
+                      <span className="chip needs_human">Filling…</span>
+                    ) : m.status === "error" ? (
+                      <span className="chip missing">Failed</span>
+                    ) : (
+                      <>
+                        <span className="chip filled">{m.answered}% answered</span>
+                        {m.open > 0 && <span className="chip conflict">{m.open} to review</span>}
+                        {m.critical > 0 && <span className="chip missing">⚠ {m.critical}</span>}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {!!samples?.cases.length && (
         <section className="cases">
           <h2>Demo visits</h2>
@@ -232,6 +282,16 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
 
       <section className="custom">
         <h2>New visit</h2>
+        <label className="visit-name">
+          <span>Customer or address</span>
+          <input
+            type="text"
+            maxLength={120}
+            placeholder="e.g. Fischer · Lindenweg 4, Potsdam"
+            value={visitName}
+            onChange={(e) => setVisitName(e.target.value)}
+          />
+        </label>
         <div className="steps3">
           <div className="card">
             <div className="step-n">1</div>

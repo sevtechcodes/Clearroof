@@ -129,6 +129,84 @@ export async function getOwner(id: string): Promise<string | null> {
   }
 }
 
+/* ---------- visit list ("My visits") ---------- */
+
+/** Small per-visit card data, written with every save so the list never loads whole visits. */
+export interface VisitSummary {
+  id: string;
+  name?: string;
+  createdAt: string;
+  status: Visit["status"];
+  checklist: string;
+  photos: number;
+  cover?: string;
+  answered: number; // %
+  open: number;
+  critical: number;
+}
+
+function summarize(v: Visit): VisitSummary {
+  const items = Object.values(v.result?.items ?? {}).filter((r) => r.status !== "skipped");
+  const filled = items.filter((r) => r.status === "filled").length;
+  return {
+    id: v.id,
+    name: v.name,
+    createdAt: v.createdAt,
+    status: v.status,
+    checklist: v.checklist.name,
+    photos: v.photos.length,
+    cover: v.photos[0]?.file,
+    answered: items.length ? Math.round((filled / items.length) * 100) : 0,
+    open: items.filter((r) => r.status === "conflict" || r.status === "needs_human" || r.status === "missing").length,
+    critical: (v.result?.flags ?? []).filter((f) => f.level === "high").length,
+  };
+}
+
+/** Ids of all visits on this container and in the bucket. */
+async function allVisitIds(): Promise<string[]> {
+  const ids = new Set<string>();
+  for (const e of await fs.readdir(RUNS_DIR, { withFileTypes: true }).catch(() => [])) if (e.isDirectory() && validId(e.name)) ids.add(e.name);
+  const b = bucket();
+  if (b) {
+    const [, , api] = await b.getFiles({ prefix: "runs/", delimiter: "/", autoPaginate: false, maxResults: 1000 });
+    for (const p of ((api as { prefixes?: string[] } | undefined)?.prefixes ?? [])) {
+      const id = p.slice("runs/".length).replace(/\/$/, "");
+      if (validId(id)) ids.add(id);
+    }
+  }
+  return [...ids];
+}
+
+async function readSummary(id: string): Promise<VisitSummary | null> {
+  const local = path.join(visitDir(id), "summary.json");
+  try {
+    return JSON.parse(await fs.readFile(local, "utf8"));
+  } catch {
+    const b = bucket();
+    if (!b) return null;
+    try {
+      const [buf] = await b.file(`runs/${id}/summary.json`).download();
+      await fs.mkdir(visitDir(id), { recursive: true });
+      await fs.writeFile(local, buf);
+      return JSON.parse(buf.toString("utf8"));
+    } catch {
+      return null;
+    }
+  }
+}
+
+/** Visits of one person (or all, when sign-in is off), newest first. */
+export async function listVisits(owner: string | null): Promise<VisitSummary[]> {
+  const out: VisitSummary[] = [];
+  for (const id of await allVisitIds()) {
+    if (owner !== null && (await getOwner(id).catch(() => null)) !== owner) continue;
+    // Older visits have no summary.json yet: build it from the visit itself.
+    const s = visits.has(id) ? summarize(visits.get(id)!) : (await readSummary(id)) ?? (await getVisit(id).then((v) => (v ? summarize(v) : null)));
+    if (s) out.push(s);
+  }
+  return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 /* ---------- public API ---------- */
 
 export async function saveVisit(v: Visit) {
@@ -139,6 +217,7 @@ export async function saveVisit(v: Visit) {
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   await fs.writeFile(tmp, JSON.stringify(v, null, 2));
   await fs.rename(tmp, file);
+  await fs.writeFile(path.join(visitDir(v.id), "summary.json"), JSON.stringify(summarize(v)));
   await pushVisit(v.id).catch((err) => console.error(`[${v.id}] Cloud Storage upload failed:`, (err as Error).message));
 }
 

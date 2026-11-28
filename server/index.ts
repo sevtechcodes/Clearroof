@@ -9,8 +9,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { normalizeChecklist } from "./checklist.js";
 import { normalizeTranscript } from "./transcript.js";
-import { getVisit, saveVisit, syncSampleData, visitDir } from "./store.js";
-import { authRouter, requireAuth, userOf, visitOwnership } from "./auth.js";
+import { getVisit, listVisits, saveVisit, syncSampleData, visitDir } from "./store.js";
+import { authEnabled, authRouter, requireAuth, userOf, visitOwnership } from "./auth.js";
 import { conversationText, deleteConversation, listConversations, readConversation, saveConversation, validName } from "./conversations.js";
 import { runPipeline } from "./pipeline/run.js";
 import { Photo, Visit } from "./types.js";
@@ -177,6 +177,26 @@ const parseList = (x: unknown): string[] => {
   }
 };
 
+/** Visit name from user input: plain text, one line, max 120 characters. */
+const cleanName = (raw: unknown): string | undefined => {
+  const n = String(raw ?? "").replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  return n || undefined;
+};
+
+/** My visits: newest first. With sign-in on, only the signed-in person's visits. */
+app.get("/api/visits", async (req, res) => {
+  res.json(await listVisits(authEnabled() ? userOf(req) : null));
+});
+
+/** Rename a visit (customer / address). Ownership is enforced by visitOwnership. */
+app.patch("/api/visits/:id", async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  v.name = cleanName(req.body?.name);
+  await saveVisit(v);
+  res.json({ ok: true, name: v.name ?? null });
+});
+
 /** Create a visit: checklist (sample path or uploaded JSON), transcript (sample path, text or file), photos. */
 app.post("/api/visits", aiLimiter, sizeGuard, upload.fields([{ name: "photos" }, { name: "checklistFile", maxCount: 1 }, { name: "transcriptFile", maxCount: 1 }]), async (req, res) => {
   try {
@@ -211,6 +231,7 @@ app.post("/api/visits", aiLimiter, sizeGuard, upload.fields([{ name: "photos" },
 
     const v: Visit = {
       id: new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + "-" + crypto.randomBytes(3).toString("hex"),
+      name: cleanName(body.name),
       createdAt: new Date().toISOString(),
       checklist,
       photos: [],
