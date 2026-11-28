@@ -169,7 +169,6 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
         </div>
 
         <div className="fu-mail">
-          <div className="fu-demo">DEMO · proof of concept: no email is sent</div>
           <div className="fu-who">
             {(["homeowner", "consultant"] as Who[]).map((w) => (
               <button key={w} className={who === w ? "on" : ""} onClick={() => setWho(w)}>
@@ -189,7 +188,7 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
               <label>Message<textarea rows={14} value={body} onChange={(e) => setBody(e.target.value)} /></label>
               {sent ? (
                 <div className="fu-sent">
-                  ✓ <b>Demo:</b> this email would now go to <b>{sent.to}</b> ({sent.at}). Nothing was sent: this is a proof of concept.
+                  ✓ Opened in your email app for <b>{sent.to}</b> ({sent.at}). Check it there and press send.
                 </div>
               ) : null}
               <div className="row fu-actions">
@@ -199,14 +198,15 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
                 >
                   {copied ? "✓ Copied" : "Copy text"}
                 </button>
-                <button
-                  className="btn primary sm"
-                  disabled={!validTo || !!sent}
-                  title={validTo ? "Demo only: nothing is sent" : "Enter an email address"}
-                  onClick={() => setSent({ to: to.trim(), at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}
+                <a
+                  className={"btn primary sm" + (validTo ? "" : " disabled")}
+                  aria-disabled={!validTo}
+                  href={validTo ? `mailto:${encodeURIComponent(to.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` : undefined}
+                  title={validTo ? "Opens your email app with everything filled in; you send it from your own address" : "Enter an email address"}
+                  onClick={(e) => (validTo ? setSent({ to: to.trim(), at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }) : e.preventDefault())}
                 >
-                  {sent ? "✓ Sent (demo)" : "Send (demo)"}
-                </button>
+                  ✉ Send email
+                </a>
               </div>
             </>
           )}

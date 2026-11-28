@@ -39,3 +39,4 @@
 .fu-close:hover { background: var(--gray-bg, #f2f4f8); color: var(--ink, #1d2433); }
 .fu-mail { padding-top: 52px; }
 @media (max-width: 800px) { .fu-mail { padding-top: 18px; } .fu-list { padding-top: 52px; } }
+.fu-actions a.btn { text-decoration: none; }
