@@ -1,17 +1,30 @@
 import { Item, ItemResult, Status, Visit } from "./api";
 import "./VisitFixes.css";
+import { houseFacts } from "./houseFacts";
 
 /** The six places a consultant looks at during a visit. Checklist items and photos are mapped onto them. */
 export type Zone = "customer" | "roof" | "building" | "meter" | "heating" | "hp";
 
+// Hotspots sit on the same parts as in the 3D view (see the front elevation below).
 export const ZONES: Record<Zone, { label: string; icon: string; x: number; y: number }> = {
   customer: { label: "Customer wishes", icon: "💬", x: 70, y: 74 },
-  roof: { label: "Roof", icon: "☀", x: 292, y: 112 },
-  building: { label: "Building & access", icon: "🏗", x: 120, y: 214 },
-  meter: { label: "Meter & grid", icon: "⚡", x: 215, y: 318 },
-  heating: { label: "Heating & hot water", icon: "🔥", x: 368, y: 318 },
-  hp: { label: "Heat pump spot", icon: "❄", x: 548, y: 204 },
+  roof: { label: "Roof", icon: "☀", x: 196, y: 92 },
+  building: { label: "Building & access", icon: "🏗", x: 120, y: 200 },
+  meter: { label: "Meter & grid", icon: "⚡", x: 200, y: 322 },
+  heating: { label: "Heating & hot water", icon: "🔥", x: 378, y: 318 },
+  hp: { label: "Heat pump spot", icon: "❄", x: 493, y: 222 },
 };
+
+/*
+ * The 2D house is the street-side front elevation of the 3D model (House3D), drawn to scale:
+ * 1 m = 28 px, house centre at x = 300, ground at y = 290. The 3D house is 10 m wide, eaves at 5.6 m,
+ * ridge at 8.6 m (ridge running left-right, so the front shows the roof slope), basement 2.6 m deep,
+ * two floors with 2 + 3 windows and a centre door, chimney at -2.8 m, 6x2 solar panels on the front
+ * slope, basement installations and the heat pump with its clearance ring at the same positions.
+ */
+const SCALE = 28;
+const px = (m: number) => 300 + m * SCALE;
+const py = (m: number) => 290 - m * SCALE;
 
 /**
  * Which zone of the house a checklist item or photo belongs to. Order matters: the most specific rules first.
@@ -77,6 +90,8 @@ export default function HouseMap(props: {
   const { visit: v, active, onZone, live, onPhoto } = props;
   const results = v?.result?.items ?? {};
   const items = v?.checklist.items ?? [];
+  // Same facts as the 3D view: asbestos, old meter, tank / combi, battery, existing PV.
+  const f = v ? houseFacts(v) : { asbestos: false, darkRoof: false, oldMeter: false, tank: true, combi: false, existingPv: false, battery: false, heatPump: true };
 
   // photos per zone (for the "flying into the house" effect)
   const byZone: Partial<Record<Zone, string[]>> = {};
@@ -115,8 +130,7 @@ export default function HouseMap(props: {
 
       {/* sky + sun */}
       <rect width="640" height="290" fill="url(#sky)" />
-      {/* clouds */}
-      {[[200, 40, 1], [420, 70, 0.8], [60, 150, 0.7]].map(([x, y, k], i) => (
+      {[[470, 34, 0.75], [92, 170, 0.6]].map(([x, y, k], i) => (
         <g key={i} transform={`translate(${x} ${y}) scale(${k})`} fill="#fff" opacity={0.85}>
           <ellipse cx="0" cy="0" rx="34" ry="12" />
           <ellipse cx="-14" cy="-8" rx="16" ry="12" />
@@ -132,71 +146,91 @@ export default function HouseMap(props: {
         </g>
         <circle r="20" fill="#ffd25e" />
       </g>
-      {/* energy beams from the sun to the roof */}
-      <g className="beams">
-        <line x1="530" y1="80" x2="330" y2="120" />
-        <line x1="535" y1="88" x2="360" y2="150" />
-      </g>
+      {!f.asbestos && (
+        <g className="beams">
+          <line x1="528" y1="78" x2="420" y2="78" />
+          <line x1="532" y1="90" x2="430" y2="104" />
+        </g>
+      )}
 
-      {/* ground + basement */}
+      {/* ground, driveway, basement shell */}
       <rect y="290" width="640" height="90" fill="url(#earth)" />
-      <rect y="282" width="640" height="10" fill="#4f9a3c" />
-      <line x1="0" y1="282" x2="640" y2="282" stroke="#6cb84f" strokeWidth="2" />
+      <rect y="284" width="640" height="8" fill="#4f9a3c" />
+      <rect x={px(-7.4) - 45} y="285" width="90" height="6" fill="#8a8f99" />
+      <rect x={px(-5)} y={py(0)} width={10 * SCALE} height={2.6 * SCALE} fill="#8a8178" stroke="#c9c0b4" strokeWidth="2" strokeDasharray="5 4" />
+      <text x="300" y="376" className="h-lbl" textAnchor="middle">BASEMENT</text>
 
-      {/* house body */}
-      <rect x="160" y="170" width="260" height="120" fill="#efe4cf" stroke="#b9a684" strokeWidth="2" />
-      <rect x="160" y="290" width="260" height="70" fill="#8a8178" stroke="#c9c0b4" strokeWidth="2" strokeDasharray="5 4" />
-      <text x="290" y="374" className="h-lbl" textAnchor="middle">BASEMENT</text>
-      {/* windows + door */}
-      <rect x="190" y="196" width="36" height="30" rx="3" className="win" />
-      <rect x="354" y="196" width="36" height="30" rx="3" className="win" />
-      <rect x="273" y="230" width="34" height="60" rx="3" fill="#7a5235" stroke="#5a3a24" />
-      {/* roof */}
-      <polygon points="140,172 290,72 440,172" fill="#b5492d" stroke="#7a2e1c" strokeWidth="2" />
-      <polygon points="140,172 290,72 440,172" fill="url(#tiles)" opacity="0.7" />
-      {/* PV panels on roof */}
-      <g className="pv">
-        {[0, 1, 2].map((i) => (
-          <polygon key={i} points={`${318 + i * 30},${110 + i * 20} ${344 + i * 30},${128 + i * 20} ${334 + i * 30},${135 + i * 20} ${308 + i * 30},${117 + i * 20}`} />
-        ))}
+      {/* existing PV on a garage (3D shows the same garage when the AI found existing panels) */}
+      {f.existingPv && (
+        <g>
+          <rect x={px(-7.4) - 56} y={py(2.6)} width="112" height={2.6 * SCALE} fill="#d8d2c4" stroke="#b5ad9c" />
+          {[0, 1, 2].map((c) => <rect key={c} x={px(-8.6) - 14 + c * 32} y={py(2.6) - 5} width="28" height="5" fill="#1b2440" />)}
+        </g>
+      )}
+
+      {/* chimney (behind the ridge, so only its top shows above the roof) */}
+      <rect x={px(-2.8) - 10} y={py(9.5)} width="20" height={py(8.4) - py(9.5)} fill="#8a4b3a" stroke="#6b3a2c" />
+
+      {/* house body: two floors */}
+      <rect x={px(-5)} y={py(5.6)} width={10 * SCALE} height={5.6 * SCALE} fill="#efe4cf" stroke="#b9a684" strokeWidth="2" />
+      <line x1={px(-5)} y1={py(2.8)} x2={px(5)} y2={py(2.8)} stroke="#d8c9ad" strokeWidth="1.5" />
+      {/* windows: 2 on the ground floor, 3 upstairs (same as 3D) */}
+      {[[-3, 1.5], [3, 1.5], [-3, 4.2], [0, 4.2], [3, 4.2]].map(([x, y], i) => (
+        <rect key={i} x={px(x) - 18} y={py(y) - 17} width="36" height="34" rx="3" className="win" />
+      ))}
+      {/* door in the middle */}
+      <rect x={px(0) - 15.5} y={py(2.1)} width="31" height={2.1 * SCALE} rx="2" fill="#7a5235" stroke="#5a3a24" />
+
+      {/* roof: the front slope of a gable roof whose ridge runs left-right */}
+      <polygon
+        points={`${px(-5.6)},${py(5.6) + 3} ${px(5.6)},${py(5.6) + 3} ${px(5.25)},${py(8.6)} ${px(-5.25)},${py(8.6)}`}
+        fill={f.asbestos ? "#9aa0a6" : "#b5492d"}
+        stroke={f.asbestos ? "#6b7178" : "#7a2e1c"}
+        strokeWidth="2"
+      />
+      <polygon points={`${px(-5.6)},${py(5.6) + 3} ${px(5.6)},${py(5.6) + 3} ${px(5.25)},${py(8.6)} ${px(-5.25)},${py(8.6)}`} fill="url(#tiles)" opacity="0.6" />
+      <line x1={px(-5.25)} y1={py(8.6)} x2={px(5.25)} y2={py(8.6)} stroke={f.asbestos ? "#5f656b" : "#6e2818"} strokeWidth="4" strokeLinecap="round" />
+      {/* 6 x 2 solar panels on the front slope, red when asbestos blocks mounting */}
+      <g className={"pv" + (f.asbestos ? " blocked" : "")}>
+        {[0, 1, 2, 3, 4, 5].flatMap((c) =>
+          [0, 1].map((r) => (
+            <rect key={`${c}-${r}`} x={px(-1.6 + c * 1.15) - 14.5} y={r ? 93 : 64} width="29" height="27" rx="1.5" fill={f.asbestos ? "#c2414f" : "#14214f"} opacity={f.asbestos ? 0.55 : 0.95} stroke={f.asbestos ? "#ffb3bc" : "#9fb4ff"} strokeWidth="0.8" />
+          )),
+        )}
       </g>
-      <rect x="232" y="88" width="18" height="40" fill="#9a8f86" stroke="#6e655d" />
-      {/* scaffolding */}
-      <g stroke="#8a8f99" strokeWidth="1.5" opacity="0.9">
-        <line x1="128" y1="150" x2="128" y2="290" />
-        <line x1="148" y1="150" x2="148" y2="290" />
-        {[170, 200, 230, 260].map((y) => <line key={y} x1="122" y1={y} x2="154" y2={y} />)}
+
+      {/* scaffold on the street-west corner */}
+      <g stroke="#8a8f99" strokeWidth="1.5" opacity="0.95">
+        <line x1={px(-5.9)} y1={py(6.4)} x2={px(-5.9)} y2="290" />
+        <line x1={px(-5.2)} y1={py(6.4)} x2={px(-5.2)} y2="290" />
+        {[1, 2.4, 3.8, 5.2].map((y) => <line key={y} x1={px(-6.0)} y1={py(y)} x2={px(-5.1)} y2={py(y)} stroke="#b9824e" strokeWidth="3" />)}
       </g>
-      {/* meter cabinet */}
-      <rect x="198" y="300" width="34" height="44" rx="2" fill="#0f1640" stroke="#8b97e8" />
-      {[0, 1, 2].map((i) => <circle key={i} cx={207 + i * 8} cy={310} r="2.5" fill="#ffc53d" />)}
-      <circle cx="215" cy="328" r="7" fill="none" stroke="#8b97e8" />
-      {/* boiler + tank */}
-      <rect x="345" y="300" width="22" height="30" rx="3" fill="#0f1640" stroke="#8b97e8" />
-      <rect x="373" y="296" width="22" height="50" rx="10" fill="#0f1640" stroke="#8b97e8" />
-      {/* heat pump unit */}
-      <g transform="translate(548 250)">
-        <rect width="52" height="40" rx="4" fill="#0f1640" stroke="#8b97e8" />
-        <circle className="fan" cx="20" cy="20" r="13" fill="none" stroke="#8b97e8" />
-        <g className="fan-blades" transform="translate(20 20)">
-          {[0, 90, 180, 270].map((r) => <path key={r} d="M0 0 Q6 -4 3 -11 Q-2 -7 0 0" fill="#8b97e8" transform={`rotate(${r})`} />)}
+
+      {/* basement installations, same positions as 3D: meter, inverter, (battery), (tank), boiler */}
+      <rect x={px(-3.6) - 12.5} y={py(-1.2) - 17} width="25" height="34" rx="2" fill={f.oldMeter ? "#8b5a2b" : "#c9ccd2"} stroke="#3a3f4b" />
+      {f.oldMeter && [0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x={px(-3.95) + i * 4} y={py(-0.75)} width="3" height="3" fill="#e8e0cf" />)}
+      <rect x={px(-2.2) - 7} y={py(-1.1) - 10} width="14" height="20" rx="1.5" fill="#e8ecf3" stroke="#3a3f4b" />
+      {f.battery && <rect x={px(-0.9) - 9} y={py(-1.95) - 15.5} width="18" height="31" rx="2" fill="#f4f6fb" stroke="#3a3f4b" />}
+      {f.tank && !f.combi && <rect x={px(1.6) - 10.5} y={py(-1.75) - 21} width="21" height="42" rx="10" fill="#e4e8ee" stroke="#3a3f4b" />}
+      <rect x={px(2.8) - 9} y={py(-0.9) - 13.5} width="18" height="27" rx="2" fill="#f1f1ee" stroke="#3a3f4b" />
+
+      {/* heat pump outside the east wall with its clearance ring */}
+      <ellipse cx={px(6.9)} cy="290" rx={2.9 * SCALE} ry="9" fill="none" stroke="#7b86b8" strokeDasharray="4 4" opacity="0.8" />
+      <g transform={`translate(${px(6.9) - 16} ${py(0.85) - 1})`}>
+        <rect width="32" height="24" rx="3" fill="#e9edf2" stroke="#3a3f4b" />
+        <g className="fan-blades" transform="translate(11 12)">
+          {[0, 90, 180, 270].map((r) => <path key={r} d="M0 0 Q4 -3 2 -7 Q-1.5 -4.5 0 0" fill="#4a5160" transform={`rotate(${r})`} />)}
         </g>
       </g>
-      {/* tree + neighbour */}
-      <g>
-        <rect x="605" y="190" width="40" height="92" fill="#d9cbb3" stroke="#a8977a" opacity="0.8" />
-        <rect x="467" y="244" width="6" height="40" fill="#5a3d28" />
-        <circle cx="470" cy="226" r="22" fill="#3f8a3a" />
-        <circle cx="462" cy="220" r="10" fill="#57a548" opacity="0.7" />
-      </g>
-      {/* homeowner + speech bubble */}
+
+      {/* neighbour: fence and hedge (as in 3D) */}
+      <rect x={px(10.6) - 1.5} y={py(1.2)} width="3" height={1.2 * SCALE} fill="#6e5a45" />
+      <rect x={px(11.4) - 14} y={py(1.6)} width="28" height={1.6 * SCALE} rx="8" fill="#2f6b45" />
+
+      {/* customer wishes */}
       <rect x="14" y="44" width="116" height="56" rx="12" fill="#ffffff" fillOpacity="0.9" stroke="#8fb3e0" />
       <path d="M44 100 l-6 16 l18 -16 z" fill="#ffffff" fillOpacity="0.9" stroke="#8fb3e0" />
       <rect x="40" y="98" width="20" height="4" fill="#ffffff" />
-      <g transform="translate(26 196)">
-        <circle cx="14" cy="38" r="10" fill="#e8b98f" />
-        <path d="M-2 86 Q14 52 30 86 Z" fill="#3c5a9a" />
-      </g>
 
       {/* photos landed in zones */}
       {(Object.keys(byZone) as Zone[]).map((z) =>
@@ -228,8 +262,8 @@ export default function HouseMap(props: {
         <g className="tray">
           {waiting.slice(0, 10).map((f, i) => (
             <g key={f} className="waiting" style={{ animationDelay: `${i * 0.12}s` }}>
-              <rect x={196 + i * 24} y={10} width="40" height="30" rx="3" fill="#fff" opacity="0.9" />
-              <image href={`/api/visits/${v!.id}/photos/${encodeURIComponent(f)}`} x={198 + i * 24} y={12} width="36" height="26" preserveAspectRatio="xMidYMid slice" />
+              <rect x={262 + i * 24} y={8} width="40" height="30" rx="3" fill="#fff" opacity="0.9" />
+              <image href={`/api/visits/${v!.id}/photos/${encodeURIComponent(f)}`} x={264 + i * 24} y={10} width="36" height="26" preserveAspectRatio="xMidYMid slice" />
             </g>
           ))}
         </g>

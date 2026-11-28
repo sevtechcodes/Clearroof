@@ -81,3 +81,4 @@
 .file-chosen { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ok, #0f8a5f); }
 svg.house text.z-lbl { fill: #10203f; stroke: rgba(255, 255, 255, 0.92); stroke-width: 2.4px; stroke-linejoin: round; font-weight: 700; }
 .hero-row > .house-card:not(.is3d) { align-self: start; }
+.house-card .house-hint { left: auto; right: 16px; }
