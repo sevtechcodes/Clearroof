@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClearRoof Pitch</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --surface: #fff; --ink: #0d1530; --muted: #6b7489; --line: #e3e7f0;
+    --brand: #0f1d6b; --brand-2: #3b4ef0; --brand-soft: #eef0ff;
+    --ok: #0f8a5f; --ok-bg: #e5f6ee; --warn: #b25600; --warn-bg: #fff2df;
+    --bad: #c62839; --bad-bg: #fde7ea; --info: #5a45d6; --info-bg: #efecfd;
+    --sun: #ffc83d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #0b1240; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
+  body { display: flex; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
+
+  .deck { position: relative; width: 1280px; height: 720px; transform-origin: center; }
+  .slide { position: absolute; inset: 0; background: var(--bg); padding: 64px 80px; display: none; flex-direction: column; overflow: hidden; }
+  .slide.active { display: flex; }
+  .slide.dark { background: radial-gradient(circle at 85% 15%, #2a3aa8 0, #0f1d6b 45%, #0b1240 100%); color: #fff; }
+
+  .kicker { font-size: 15px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--brand-2); margin-bottom: 14px; }
+  .dark .kicker { color: var(--sun); }
+  h1 { font-size: 84px; line-height: 1; letter-spacing: -.03em; }
+  h2 { font-size: 46px; line-height: 1.1; letter-spacing: -.02em; margin-bottom: 28px; }
+  h3 { font-size: 22px; margin-bottom: 8px; }
+  p, li { font-size: 21px; line-height: 1.45; }
+  .muted { color: var(--muted); }
+  .dark .muted { color: #b9c0e8; }
+  em.hl { font-style: normal; background: linear-gradient(transparent 60%, rgba(255,200,61,.55) 0); }
+
+  .footer { position: absolute; left: 80px; right: 80px; bottom: 26px; display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .dark .footer { color: #8e97d4; }
+
+  .grid { display: grid; gap: 22px; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; box-shadow: 0 4px 16px rgba(16,24,40,.05); }
+  .card p, .card li { font-size: 18px; }
+  .dark .card { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14); box-shadow: none; color: #fff; }
+
+  .pill { display: inline-block; white-space: nowrap; font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 999px; }
+  .p-bad { background: var(--bad-bg); color: var(--bad); }
+  .p-warn { background: var(--warn-bg); color: var(--warn); }
+  .p-ok { background: var(--ok-bg); color: var(--ok); }
+  .p-info { background: var(--info-bg); color: var(--info); }
+  .p-brand { background: var(--brand-soft); color: var(--brand); }
+
+  ul.clean { list-style: none; }
+  ul.clean li { padding-left: 30px; position: relative; margin-bottom: 10px; }
+  ul.clean li::before { content: ""; position: absolute; left: 4px; top: 11px; width: 10px; height: 10px; border-radius: 50%; background: var(--brand-2); }
+  ul.bad li::before { background: var(--bad); }
+
+  .big { font-size: 64px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--brand); }
+  .dark .big { color: var(--sun); }
+
+  /* pipeline */
+  .pipe { display: flex; align-items: stretch; gap: 12px; }
+  .step { flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; position: relative; }
+  .step .n { width: 32px; height: 32px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; margin-bottom: 10px; }
+  .step h3 { font-size: 19px; }
+  .step p { font-size: 15px; line-height: 1.4; color: var(--muted); }
+  .step .eng { margin-top: 10px; }
+  .step.code { border: 2px solid var(--ok); }
+  .step.code .n { background: var(--ok); }
+  .arrow { align-self: center; font-size: 26px; color: var(--brand-2); font-weight: 800; }
+
+  .shot { border-radius: 14px; box-shadow: 0 16px 50px rgba(0,0,0,.25); border: 1px solid var(--line); display: block; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { text-align: left; padding: 11px 14px; font-size: 17px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+
+  .nav { position: fixed; top: 12px; right: 16px; color: #8e97d4; background: rgba(11,18,64,.85); padding: 6px 12px; border-radius: 8px; font-size: 13px; transition: opacity .6s; }
+  .nav.hide { opacity: 0; }
+  .notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto; background: #fffbe8; color: #222; font-size: 16px; line-height: 1.5; padding: 14px 22px; border-top: 3px solid var(--sun); display: none; }
+  body.show-notes .notes { display: block; }
+  aside { display: none; }
+
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    html, body { background: none; height: auto; overflow: visible; display: block; }
+    .deck { transform: none !important; width: 1280px; height: auto; }
+    .slide { position: relative; display: flex !important; width: 1280px; height: 720px; page-break-after: always; break-after: page; }
+    .nav, .notes { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+<!-- 1 · Title -->
+<section class="slide dark">
+  <div style="margin-top:110px">
+    <div class="kicker">Reonic track · Big Berlin Hack 2026</div>
+    <h1>ClearRoof</h1>
+    <p style="font-size:40px;margin-top:18px;font-weight:600">One visit is enough.</p>
+    <p class="muted" style="margin-top:28px;max-width:760px">A site-visit copilot that turns photos and a conversation into a filled installer checklist: every answer comes with evidence, and gaps are flagged instead of invented.</p>
+  </div>
+  <div class="footer"><span>Sevim Tas Joseph</span><span>github.com/sevtechcodes/Clearroof</span></div>
+  <aside>Hi, I'm Sevim. This is ClearRoof, a site-visit copilot for Reonic. The promise is in the name: one visit is enough.</aside>
+</section>
+
+<!-- 2 · Problem -->
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h2>The checklist is filled by hand,<br>and the expensive things slip through.</h2>
+  <div class="grid g2" style="gap:40px">
+    <div>
+      <p class="muted" style="margin-bottom:18px">After every home visit, a consultant turns photos and a conversation into the checklist that planners design the solar, battery and heat pump system from.</p>
+      <ul class="clean bad">
+        <li>An <b>outdated meter cabinet</b>: wooden board, screw-in fuses, no free meter space</li>
+        <li>An <b>asbestos roof</b>: old corrugated fibre cement</li>
+        <li>A <b>photo nobody took</b></li>
+        <li>The homeowner says <i>"we have a tank"</i>, but the photo shows a combi boiler</li>
+      </ul>
+    </div>
+    <div class="card" style="align-self:center;text-align:center;padding:40px">
+      <div class="big" style="color:var(--bad)">2nd visit</div>
+      <p style="margin-top:14px">or a surprise on <b>installation day</b></p>
+      <p class="muted" style="margin-top:22px;font-size:17px">Installer capacity is the bottleneck of the energy transition. Every hour spent on a repeat visit is an hour not spent installing.</p>
+    </div>
+  </div>
+  <div class="footer"><span>ClearRoof</span><span>2</span></div>
+  <aside>After a home visit someone fills out the installer checklist by hand. It's slow, and the expensive things slip through: an old meter cabinet, an asbestos roof, a photo nobody took, or a homeowner who remembers their heating wrong. These come back as a second visit or a surprise on installation day, and installer time is the scarcest resource in the energy transition.</aside>
+</section>
+
+<!-- 3 · Solution -->
+<section class="slide">
+  <div class="kicker">The solution</div>
+  <h2>Photos and conversation in.<br>A checked, evidence-backed checklist out.</h2>
+  <div class="grid" style="grid-template-columns:1fr 60px 1.15fr 60px 1fr;align-items:stretch">
+    <div class="card">
+      <h3>In</h3>
+      <ul class="clean"><li>Unsorted site-visit photos</li><li>Meeting transcript</li><li>🎙 On-site voice notes</li><li>Any checklist built from Reonic's building blocks</li></ul>
+    </div>
+    <div class="arrow" style="text-align:center">→</div>
+    <div class="card" style="background:var(--brand);color:#fff;border:none">
+      <h3>ClearRoof</h3>
+      <ul class="clean" style="color:#fff"><li><b>Sees:</b> sorts photos, checks quality, reads facts and risks</li><li><b>Listens:</b> answers with verbatim quotes</li><li><b>Cross-checks:</b> photo vs. homeowner</li><li><b>Validates:</b> no invented quotes or options</li></ul>
+    </div>
+    <div class="arrow" style="text-align:center">→</div>
+    <div class="card">
+      <h3>Out</h3>
+      <ul class="clean"><li>Filled checklist, photos in the right slots</li><li><b>Evidence</b> on every answer</li><li><b>Flags:</b> missing, conflict, risk, photo quality</li><li><b>Why it matters:</b> the rule, with sources</li></ul>
+    </div>
+  </div>
+  <div class="footer"><span>ClearRoof</span><span>3</span></div>
+  <aside>ClearRoof takes the unsorted photos, the transcript and voice notes, plus the checklist itself. It sees, listens, cross-checks and validates. Out comes a filled checklist where every answer has its evidence, and flags for what's missing, conflicting or risky, with the regulation behind it.</aside>
+</section>
+
+<!-- 4 · Product -->
+<section class="slide" style="padding-right:40px">
+  <div class="grid" style="grid-template-columns:400px 1fr;gap:36px;height:100%">
+    <div>
+      <div class="kicker">The product</div>
+      <h2 style="font-size:40px">Review in minutes, not rebuild from scratch.</h2>
+      <ul class="clean" style="margin-top:8px">
+        <li><b>House X-ray:</b> six zones glow by status; photos fly into place while Gemini reads them</li>
+        <li><b>Evidence everywhere:</b> a click opens the photo or the exact transcript quote</li>
+        <li><b>Conflicts side by side:</b> 📷 photos show vs. 💬 homeowner said, resolved with one click</li>
+        <li><b>Human in the loop:</b> a correction becomes ground truth and the checklist re-checks itself</li>
+      </ul>
+    </div>
+    <div style="display:flex;align-items:center">
+      <img class="shot" src="../images/review.png" alt="ClearRoof review screen" style="width:100%;height:600px;object-fit:cover;object-position:top">
+    </div>
+  </div>
+  <aside>This is the review screen. The house X-ray shows each area of the home, glowing by status. Every answer links to its source: a photo or the exact words in the transcript. Conflicts show both sides next to each other, and a correction from the consultant becomes ground truth: the checklist re-checks itself around it.</aside>
+</section>
+
+<!-- 5 · Pipeline -->
+<section class="slide">
+  <div class="kicker">How it works · technical depth</div>
+  <h2>A pipeline of inspectable steps, not one giant prompt.</h2>
+  <div class="pipe">
+    <div class="step"><div class="n">1</div><h3>Photo triage</h3><p>One vision call per photo: category, slot, quality, facts, risks. Cached per photo.</p><div class="eng"><span class="pill p-brand">Gemini vision</span></div></div>
+    <div class="step"><div class="n">2</div><h3>Conversation</h3><p>Answers with verbatim quotes and segment numbers. Never sees the photos.</p><div class="eng"><span class="pill p-brand">Gemini text</span></div></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">3</div><h3>Cross-check</h3><p>Reasons over structured facts only. Disagreement becomes a <b>conflict</b>.</p><div class="eng"><span class="pill p-brand">Gemini</span></div></div>
+    <div class="arrow">→</div>
+    <div class="step code"><div class="n">4</div><h3>Validate</h3><p>Plain code. Quotes must exist, options must be valid, weak evidence goes to a human.</p><div class="eng"><span class="pill p-ok">No LLM</span></div></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">5</div><h3>Why it matters</h3><p>Looks up the rule behind critical flags, with sources.</p><div class="eng"><span class="pill p-info">Tavily</span></div></div>
+  </div>
+  <div class="grid g3" style="margin-top:28px">
+    <div class="card"><h3>Gaps are flagged, not invented</h3><p class="muted">An answer survives only if step 4 can verify its evidence.</p></div>
+    <div class="card"><h3>Seen ≠ heard</h3><p class="muted">Steps 1 and 2 are isolated, so a contradiction is detected, not blended away.</p></div>
+    <div class="card"><h3>Cheap corrections</h3><p class="muted">A correction or new photo re-runs only what changed. ~40 s for a full visit.</p></div>
+  </div>
+  <div class="footer"><span>ClearRoof</span><span>5</span></div>
+  <aside>Technically, this is five separate steps, each with one job and a stored, visible output. Photos and conversation are read in parallel and deliberately never see each other, so a contradiction is detected rather than blended away. Step 4 is plain code with no LLM: every quote must exist in the transcript, every option must be valid, and anything weak goes to a human. That's how we guarantee gaps are flagged and never invented.</aside>
+</section>
+
+<!-- 6 · Demo -->
+<section class="slide">
+  <div class="kicker">The demo visit · "Asbestos, old meter"</div>
+  <h2>6 photos, 15 segments, ~40 seconds later:</h2>
+  <div class="grid g2" style="gap:16px 22px">
+    <div class="card"><span class="pill p-bad">Risk</span><h3 style="margin-top:10px">Asbestos roof</h3><p class="muted">Corrugated fibre cement from 1978, with TRGS 519 sources attached.</p></div>
+    <div class="card"><span class="pill p-warn">Conflict</span><h3 style="margin-top:10px">Meter cabinet "is fine"</h3><p class="muted">The photo shows a wooden board and screw-in fuses. Both sides shown.</p></div>
+    <div class="card"><span class="pill p-warn">Conflict</span><h3 style="margin-top:10px">"Small heater under the sink"</h3><p class="muted">The photo shows a 150 l tank. One click resolves it.</p></div>
+    <div class="card"><span class="pill p-bad">Missing</span><h3 style="margin-top:10px">House connection box photo</h3><p class="muted">A 🎙 voice note fills the gap: "it's behind a locked door".</p></div>
+  </div>
+  <p class="muted" style="margin-top:20px">Plus: a blurry photo with a finger in it is flagged for a retake while the consultant is still on site.</p>
+  <div class="footer"><span>ClearRoof</span><span>6</span></div>
+  <aside>LIVE DEMO here. Pick the asbestos visit. While the photos fly into the house: about 40 seconds later we have 6 critical findings. The asbestos roof with the TRGS 519 rule. The meter cabinet the homeowner calls fine, with photo and quote side by side. Click "hot water tank" to resolve that conflict and watch the checklist update. Then record a voice note about the locked house connection box: Gradium transcribes it and the checklist updates again.</aside>
+</section>
+
+<!-- 7 · Testing -->
+<section class="slide">
+  <div class="kicker">How we know it works</div>
+  <h2>We built visits with known answers, and scored them.</h2>
+  <div class="grid" style="grid-template-columns:1.25fr 1fr;gap:34px">
+    <div>
+      <table>
+        <tr><th>Test visit</th><th>What it tests</th><th>Result</th></tr>
+        <tr><td><b>Asbestos, old meter</b></td><td class="muted">Risks, two conflicts, missing photo, finger in photo</td><td><span class="pill p-ok">21 / 21</span></td></tr>
+        <tr><td><b>Clean modern house</b></td><td class="muted">Control case: must <b>not</b> invent problems</td><td><span class="pill p-ok">19 / 19</span></td></tr>
+        <tr><td><b>Combi boiler, bad photos</b></td><td class="muted">"Big tank" vs. combi boiler, dark and reflective photos</td><td><span class="pill p-ok">14 / 14</span></td></tr>
+      </table>
+      <p class="muted" style="margin-top:16px;font-size:17px">Expected answers were written <b>before</b> running the pipeline. Plus: all 48 Reonic example photos triaged in 88 s, catching old fuses, fibre cement, existing PV and close neighbours.</p>
+    </div>
+    <div>
+      <div class="card" style="text-align:center;margin-bottom:16px"><div class="big">54 / 54</div><p class="muted" style="margin-top:6px">checks pass · <code>npm run eval</code></p></div>
+      <div class="card">
+        <h3>What testing taught us</h3>
+        <ul class="clean" style="margin-top:6px"><li style="font-size:16px">A rule flagged a brand-new cabinet on "no replacement needed". <b>Fixed:</b> rules ignore negations.</li><li style="font-size:16px">Our own ground truth was wrong twice. ClearRoof was right.</li></ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>ClearRoof</span><span>7</span></div>
+  <aside>Reonic's data has no ground truth, so we built three complete visits with expected answers written before running anything. One is a control house where ClearRoof must not invent problems. 54 of 54 checks pass. Testing also found real bugs: a rule fired on "no replacement needed" and flagged a new meter cabinet. We fixed it. And twice our own expected answers were wrong, and ClearRoof was right.</aside>
+</section>
+
+<!-- 8 · Value -->
+<section class="slide">
+  <div class="kicker">Value for installers</div>
+  <h2>Fewer second visits. Faster offers. Safer installs.</h2>
+  <div class="grid g4" style="margin-bottom:26px">
+    <div class="card"><div class="big" style="font-size:48px">~40 s</div><p class="muted">photos + transcript to a filled checklist</p></div>
+    <div class="card"><div class="big" style="font-size:48px">100 %</div><p class="muted">of answers carry evidence: photo, quote or human</p></div>
+    <div class="card"><div class="big" style="font-size:48px">On site</div><p class="muted">missing and blurry photos flagged before the consultant leaves</p></div>
+    <div class="card"><div class="big" style="font-size:48px">Any</div><p class="muted">checklist built from Reonic's building blocks; nothing hard-coded</p></div>
+  </div>
+  <div class="grid g3">
+    <div><h3>Consultant</h3><p class="muted" style="font-size:18px">Talks to the homeowner instead of typing. Reviews, doesn't re-enter.</p></div>
+    <div><h3>Planner</h3><p class="muted" style="font-size:18px">Trusts the checklist: every answer is traceable to a photo or a quote.</p></div>
+    <div><h3>Installer business</h3><p class="muted" style="font-size:18px">Asbestos, old cabinets and missing info found at the visit, not on installation day.</p></div>
+  </div>
+  <div class="footer"><span>ClearRoof</span><span>8</span></div>
+  <aside>What this means for an installer: the consultant talks to the homeowner instead of typing, the planner can trust every answer because it's traceable, and the expensive surprises are found during the visit, while you can still take the missing photo. And it's not built for one form: any checklist made from Reonic's building blocks works.</aside>
+</section>
+
+<!-- 9 · Partners & security -->
+<section class="slide">
+  <div class="kicker">Partner technologies · security</div>
+  <h2>Built on four partners, scanned from day one.</h2>
+  <div class="grid g4" style="margin-bottom:26px">
+    <div class="card"><span class="pill p-brand">Gemini</span><p style="margin-top:12px">Photo triage, conversation extraction and cross-checking. Also generated our test photos.</p></div>
+    <div class="card"><span class="pill p-info">Gradium</span><p style="margin-top:12px">🎙 On-site voice notes, transcribed and added to the conversation.</p></div>
+    <div class="card"><span class="pill p-warn">Tavily</span><p style="margin-top:12px">"Why this matters": TRGS 519, VDE-AR-N 4100, heat pump noise rules, with sources.</p></div>
+    <div class="card"><span class="pill p-ok">Aikido</span><p style="margin-top:12px">Security scanning of the repository. Every finding documented and fixed in code.</p></div>
+  </div>
+  <div class="card">
+    <h3>Customer photos and conversations deserve care</h3>
+    <p class="muted" style="font-size:17px;margin-top:6px">Strict CSP and security headers · rate limits on paid AI calls · path traversal and prototype pollution protection · image-only uploads · secrets only in .env, none in git history · <code>npm audit</code>: 0 vulnerabilities</p>
+  </div>
+  <div class="footer"><span>ClearRoof</span><span>9</span></div>
+  <aside>Gemini is the core of the pipeline. Gradium powers the voice notes, Tavily the "why this matters" explanations, and Aikido scanned the repo from the start. We fixed every finding in code, because this app handles customer photos and conversations.</aside>
+</section>
+
+<!-- 10 · Next -->
+<section class="slide">
+  <div class="kicker">Honest limits · next steps</div>
+  <h2>What's next</h2>
+  <div class="grid g2" style="gap:40px">
+    <div>
+      <h3 style="margin-bottom:14px">Known limitations</h3>
+      <ul class="clean">
+        <li>Tested on our checklist built from Reonic's items; the full Reonic schema is next</li>
+        <li>Conditional items are parsed, not yet evaluated</li>
+        <li>Borderline items can switch between conflict and needs-human between runs</li>
+        <li>Test photos are AI-generated</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin-bottom:14px">Next steps</h3>
+      <ul class="clean">
+        <li>Run inside Reonic on the real checklist schema</li>
+        <li>Live streaming voice: a copilot that listens and talks back on site</li>
+        <li>Ask the homeowner for what's missing: a link to upload the missing photo</li>
+        <li>Accounts and per-installer data separation</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>ClearRoof</span><span>10</span></div>
+  <aside>We're honest about the limits: we tested on our own checklist built from Reonic's items, conditional items aren't evaluated yet, and there's some LLM variance on borderline items. Next: run it on Reonic's real schema, live voice on site, and asking the homeowner directly for the missing photo.</aside>
+</section>
+
+<!-- 11 · Close -->
+<section class="slide dark">
+  <div style="margin-top:150px">
+    <div class="kicker">ClearRoof</div>
+    <h1 style="font-size:96px">One visit is enough.</h1>
+    <p class="muted" style="margin-top:30px;font-size:24px">Every answer with evidence. Every gap flagged, never invented.</p>
+    <p style="margin-top:40px;font-size:22px">github.com/sevtechcodes/Clearroof</p>
+  </div>
+  <div class="footer"><span>Reonic track · Big Berlin Hack 2026</span><span>Thank you</span></div>
+  <aside>ClearRoof: every answer with evidence, every gap flagged and never invented. One visit is enough. Thank you!</aside>
+</section>
+
+</div>
+<div class="notes" id="notes"></div>
+<div class="nav" id="nav"></div>
+
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  const notes = document.getElementById("notes");
+  const nav = document.getElementById("nav");
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle("active", k === i));
+    const a = slides[i].querySelector("aside");
+    notes.textContent = a ? a.textContent : "";
+    nav.textContent = (i + 1) + " / " + slides.length + " · ← → to navigate · N notes · F fullscreen";
+    history.replaceState(null, "", "#" + (i + 1));
+    nav.classList.remove("hide");
+    clearTimeout(show.t);
+    show.t = setTimeout(() => nav.classList.add("hide"), 1800);
+  }
+  function fit() {
+    const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    document.getElementById("deck").style.transform = "scale(" + s + ")";
+  }
+  addEventListener("keydown", (e) => {
+    if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) show(i + 1);
+    else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) show(i - 1);
+    else if (e.key === "Home") show(0);
+    else if (e.key === "End") show(slides.length - 1);
+    else if (e.key.toLowerCase() === "n") document.body.classList.toggle("show-notes");
+    else if (e.key.toLowerCase() === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  addEventListener("click", (e) => { if (e.target.closest(".notes")) return; show(e.clientX > innerWidth / 2 ? i + 1 : i - 1); });
+  addEventListener("resize", fit);
+  fit(); show(i);
+</script>
+</body>
+</html>
