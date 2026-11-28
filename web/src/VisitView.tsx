@@ -329,10 +329,10 @@ export default function VisitView({ id }: { id: string }) {
               </div>
               <div className="ov-title">{title}</div>
               <div className="muted sm">
-                {readiness}% answered · {v.photos.length} photo{v.photos.length === 1 ? "" : "s"} · {v.transcript.length ? `conversation (${v.transcript.length} lines)` : "no conversation"}
+                {v.photos.length} photo{v.photos.length === 1 ? "" : "s"} · {v.transcript.length ? `conversation (${v.transcript.length} lines)` : "no conversation"}
               </div>
               <div className="chips">
-                {(["all", "filled", "conflict", "needs_human", "missing"] as Filter[]).map((s) => (
+                {(["all", "filled", "conflict", "needs_human", "missing"] as Filter[]).filter((s) => s === "all" || s === filter || (counts[s] ?? 0) > 0).map((s) => (
                   <button key={s} className={`chip ${s} ${filter === s ? "on" : ""}`} onClick={() => setFilter(s)} title={STATUS_HELP[s]}>
                     {s === "all" ? "All" : STATUS_LABEL[s as Status]}{" "}
                     <b>{s === "all" ? counted.length : counts[s] ?? 0}</b>
@@ -427,12 +427,6 @@ export default function VisitView({ id }: { id: string }) {
       {!firstRun && (
         <div className="visit-grid">
           <nav className="outline" aria-label="Checklist sections">
-            <div className="ol-legend">
-              <span><i className="dot missing" /> missing</span>
-              <span><i className="dot conflict" /> conflict</span>
-              <span><i className="dot needs_human" /> to check</span>
-              <span><i className="dot filled" /> answered</span>
-            </div>
             {groups.map((g, gi) => {
               const rs = g.items.map((it) => results[it.id]).filter((r): r is R => !!r && !(r as R).hidden && r.status !== "skipped");
               if (!rs.length || !segVisible(g)) return null;
@@ -627,10 +621,8 @@ function ItemRow(props: {
       <div className="item-head">
         <div className="item-label">{item.label}</div>
         <div className="row">
-          {typeof r?.confidence === "number" && !human && item.type !== "Image" && status !== "missing" && (
-            <span className="conf" title="How sure the AI is about this answer"><i style={{ width: `${Math.round(r.confidence * 100)}%` }} />{Math.round(r.confidence * 100)}%</span>
-          )}
-          {status && (
+          {/* Answered items need no tag (the green bar shows it); only what needs action is labelled. */}
+          {status && (human || status !== "filled") && (
             <span className={`chip ${human ? "human" : status}`} title={human ? "Confirmed by you" : STATUS_HELP[status]}>
               {human ? "✓ Confirmed" : STATUS_LABEL[status]}
             </span>
@@ -790,7 +782,6 @@ function Flags({ flags, visit, onEvidence }: { flags: Flag[]; visit: Visit; onEv
           <div className="flag-head">
             <span className="ficon">{icon[f.kind] ?? "•"}</span>
             <span className={`lvl ${f.level}`}>{f.level}</span>
-            <span className="kind">{f.kind}</span>
           </div>
           <div className="ftext">{humanize(visit, f.text)}</div>
           {f.itemId && label(f.itemId) && <div className="muted sm">→ {label(f.itemId)}</div>}

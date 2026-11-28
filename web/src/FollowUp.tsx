@@ -43,7 +43,7 @@ export function buildFollowUp(v: Visit): FollowUpList {
 const total = (l: FollowUpList) => l.photos.length + l.questions.length + l.confirm.length;
 
 /** Compact card under the overview: the "notification" that the record is incomplete. */
-export function FollowUpCard({ list, pct, onOpen }: { list: FollowUpList; pct: number; onOpen: () => void }) {
+export function FollowUpCard({ list, onOpen }: { list: FollowUpList; pct?: number; onOpen: () => void }) {
   const n = total(list);
   if (!n) return null;
   const parts = [
@@ -55,9 +55,8 @@ export function FollowUpCard({ list, pct, onOpen }: { list: FollowUpList; pct: n
     <div className="fu-card" role="status">
       <span className="fu-icon">📋</span>
       <div className="fu-main">
-        <b>Record {pct}% complete · {n} item{n > 1 ? "s" : ""} to go</b>
+        <b>{n} item{n > 1 ? "s" : ""} to go to complete the record</b>
         <div className="fu-sub">{parts.join(" · ")}</div>
-        <div className="fu-bar" aria-hidden><i style={{ width: `${pct}%` }} /></div>
       </div>
       <button className="btn primary sm" onClick={onOpen}>Complete the record</button>
     </div>
