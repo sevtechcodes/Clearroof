@@ -40,7 +40,7 @@
 .rp-table td.s { width: 10%; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .rp-table td.e { color: #5b6478; font-size: 11px; }
 .rp-table tr.filled td.s { color: #0f8a5f; }
-.rp-table tr.conflict td.s { color: #b25600; }
+.rp-table tr.conflict td.s { color: #7a5200; }
 .rp-table tr.needs_human td.s { color: #5a45d6; }
 .rp-table tr.missing td.s { color: #c62839; }
 .rp-human { color: #0f8a5f; font-weight: 600; font-size: 11px; }

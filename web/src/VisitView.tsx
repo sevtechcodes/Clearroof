@@ -8,7 +8,7 @@ import { DrawingLabels, DrawingView, useDrawing, WipeView } from "./Drawing";
 import VoiceNote from "./VoiceNote";
 import "./VisitFixes.css";
 import { shrinkAll } from "./resize";
-import { blockName, sectionName } from "./sectionNames";
+import { blockName, sectionLook, sectionName } from "./sectionNames";
 import RouteLegend from "./RouteLegend";
 import { houseRoutes } from "./houseRoutes";
 import { houseFacts } from "./houseFacts";
@@ -60,6 +60,9 @@ const safeHost = (u: string) => {
   }
 };
 const ATTENTION: Status[] = ["conflict", "needs_human", "missing"];
+/** Outline summary: most urgent first, answered last (matches the legend colours). */
+const OUTLINE_ORDER = ["missing", "conflict", "needs_human", "filled"] as const;
+const OUTLINE_WORD: Record<string, string> = { missing: "missing", conflict: "conflict", needs_human: "to check" };
 
 type Filter = "all" | "attention" | Status;
 type Focus = { segment: number; quote?: string } | null;
@@ -430,22 +433,32 @@ export default function VisitView({ id }: { id: string }) {
         <div className="visit-grid">
           <nav className="outline" aria-label="Checklist sections">
             <div className="ol-legend">
-              <span><i className="dot filled" /> answered</span>
+              <span><i className="dot missing" /> missing</span>
               <span><i className="dot conflict" /> conflict</span>
               <span><i className="dot needs_human" /> to check</span>
-              <span><i className="dot missing" /> missing</span>
+              <span><i className="dot filled" /> answered</span>
             </div>
             {groups.map((g, gi) => {
               const rs = g.items.map((it) => results[it.id]).filter((r): r is R => !!r && !(r as R).hidden && r.status !== "skipped");
               if (!rs.length || !segVisible(g)) return null;
               const showBlock = gi === 0 || groups[gi - 1].block !== g.block;
+              const count: Record<string, number> = {};
+              for (const r of rs) count[r.status] = (count[r.status] ?? 0) + 1;
+              count.filled ??= 0;
+              const open = rs.length - count.filled;
               return (
                 <div key={g.key}>
                   {showBlock && <div className="ol-block">{blockName(g.block)}</div>}
                   <a className="ol-seg" href={`#seg-${gi}`}>
-                    <span>{sectionName(g.block, g.segment)}</span>
-                    <span className="dots">
-                      {rs.map((r, i) => <i key={i} className={`dot ${r.status}`} />)}
+                    <span className="ol-row">
+                      <span className="ol-name">{sectionName(g.block, g.segment)}</span>
+                      <span className="ol-count">{count.filled}/{rs.length}</span>
+                    </span>
+                    <span className="ol-bar" aria-hidden="true">
+                      {OUTLINE_ORDER.map((st) => count[st] ? <i key={st} className={st} style={{ flexGrow: count[st] }} /> : null)}
+                    </span>
+                    <span className={"ol-sum " + (OUTLINE_ORDER.find((st) => count[st]) ?? "filled")}>
+                      {open ? OUTLINE_ORDER.filter((st) => st !== "filled" && count[st]).map((st) => `${count[st]} ${OUTLINE_WORD[st]}`).join(" · ") : "✓ all answered"}
                     </span>
                   </a>
                 </div>
@@ -464,7 +477,10 @@ export default function VisitView({ id }: { id: string }) {
                   <div className="segment">
                     {g.segment && g.segment !== g.block && (
                       <div className="seg-head">
-                        <h3>{sectionName(g.block, g.segment)}</h3>
+                        <h3 className="sec-title" style={{ "--sec": sectionLook(g.block, g.segment).color } as React.CSSProperties}>
+                          <span className="sec-icon">{sectionLook(g.block, g.segment).icon}</span>
+                          {sectionName(g.block, g.segment)}
+                        </h3>
                         <SectionBadge items={g.items} results={results} />
                       </div>
                     )}
@@ -542,7 +558,7 @@ function RunProgress({ v, onPhoto, onRerun }: { v: Visit; onPhoto: (f: string) =
     <div className="run">
       <h1>Filling the checklist…</h1>
       <p className="muted run-eta">
-        {secs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} · ` : ""}Usually 1–3 minutes, depending on the number of photos and the length of the conversation.
+        {secs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} · ` : ""}Usually under a minute, depending on the number of photos and the length of the conversation.
       </p>
       <div className="stepper">
         {steps.map((s) => (

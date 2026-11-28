@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { api, Evidence, Flag, Item, ItemResult, Visit } from "./api";
+import { sectionName } from "./sectionNames";
 import { Zone, ZONES, zoneOfItem, zoneOfPhoto } from "./HouseMap";
 
 type R = ItemResult & { ask?: string; hidden?: boolean };
@@ -62,7 +63,7 @@ export default function ZonePanel(props: {
     let s = sections.find((x) => x.key === key);
     if (!s) {
       const all = v.checklist.items.filter((i) => i.block === it.block && i.segment === it.segment);
-      s = { key, title: it.segment.replace(`${it.block}: `, ""), items: [], all };
+      s = { key, title: sectionName(it.block, it.segment), items: [], all };
       sections.push(s);
     }
     if (it.type !== "Title" && it.type !== "Description") s.items.push(it);
