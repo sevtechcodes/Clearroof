@@ -16,74 +16,119 @@ export default function VoiceInterview({ visitId, questions, onClose, onSaved }:
   const [answers, setAnswers] = useState<Record<string, A>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const audio = useRef<HTMLAudioElement | null>(null);
+  const ctx = useRef<AudioContext | null>(null);
+  const player = useRef<AudioBufferSourceNode | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
-  const chunks = useRef<Blob[]>([]);
+  // Every ask, skip or close starts a new "turn". Async steps of an older turn see a different
+  // number and stop, so a late answer can never start the mic or land on another question.
+  const turn = useRef(0);
   const q = questions[i];
   const a = q ? answers[q.itemId] ?? { text: "", state: "idle" as const } : null;
   const set = (id: string, patch: Partial<A>) => setAnswers((x) => ({ ...x, [id]: { ...(x[id] ?? { text: "", state: "idle" }), ...patch } }));
 
+  /** Stops playback and recording. A recording stopped here is discarded, not transcribed. */
   const stopAll = () => {
-    audio.current?.pause();
+    turn.current++;
+    if (player.current) {
+      player.current.onended = null;
+      try {
+        player.current.stop();
+      } catch {
+        /* already stopped */
+      }
+      player.current = null;
+    }
     if (rec.current?.state === "recording") rec.current.stop();
+    rec.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
   };
-  useEffect(() => () => stopAll(), []);
+  useEffect(
+    () => () => {
+      stopAll();
+      ctx.current?.close().catch(() => {});
+    },
+    [],
+  );
 
   /** 1) ClearRoof asks the question aloud, 2) then records the answer. */
   const ask = async () => {
     if (!q) return;
     stopAll();
+    const my = turn.current;
+    const id = q.itemId;
+    // Created and resumed inside the tap, so Safari on iPhone allows playback after the fetch.
+    const ac = (ctx.current ??= new AudioContext());
+    ac.resume().catch(() => {});
     setError("");
-    set(q.itemId, { state: "speaking", error: undefined });
+    set(id, { state: "speaking", error: undefined });
     try {
       const r = await fetch(`/api/visits/${visitId}/speak`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemIds: [q.itemId], mode: "ask", n: i + 1, total: questions.length }),
+        body: JSON.stringify({ itemIds: [id], mode: "ask", n: i + 1, total: questions.length }),
       });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "Could not read the question aloud.");
-      const url = URL.createObjectURL(await r.blob());
-      const el = new Audio(url);
-      audio.current = el;
-      el.onended = () => (URL.revokeObjectURL(url), record());
-      await el.play();
+      const buf = await ac.decodeAudioData(await r.arrayBuffer());
+      if (turn.current !== my) return;
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.connect(ac.destination);
+      src.onended = () => {
+        player.current = null;
+        if (turn.current === my) record(id, my);
+      };
+      player.current = src;
+      src.start();
     } catch (e) {
-      set(q.itemId, { state: "error", error: (e as Error).message });
+      if (turn.current === my) set(id, { state: "error", error: (e as Error).message });
     }
   };
 
-  const record = async () => {
-    if (!q) return;
+  const record = async (id: string, my: number) => {
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (turn.current !== my) return s.getTracks().forEach((t) => t.stop());
       stream.current = s;
-      chunks.current = [];
+      const parts: Blob[] = [];
       const r = new MediaRecorder(s);
-      r.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
+      r.ondataavailable = (e) => e.data.size && parts.push(e.data);
       r.onstop = async () => {
         s.getTracks().forEach((t) => t.stop());
-        set(q.itemId, { state: "listening" });
+        // Skipped or closed while recording: throw the audio away, no paid transcription.
+        if (turn.current !== my) return;
+        set(id, { state: "listening" });
         try {
-          const wav = await toWav(new Blob(chunks.current, { type: r.mimeType }));
+          const wav = await toWav(new Blob(parts, { type: r.mimeType }));
           const res = await fetch(`/api/visits/${visitId}/listen`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav });
           const j = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(j.error ?? "Could not understand the answer.");
-          set(q.itemId, { state: "done", text: j.text });
+          if (turn.current === my) set(id, { state: "done", text: j.text });
         } catch (e) {
-          set(q.itemId, { state: "error", error: (e as Error).message });
+          if (turn.current === my) set(id, { state: "error", error: (e as Error).message });
         }
       };
       r.start();
       rec.current = r;
-      set(q.itemId, { state: "recording" });
+      set(id, { state: "recording" });
     } catch (e) {
-      set(q.itemId, { state: "error", error: "Microphone not available: " + (e as Error).message });
+      if (turn.current === my) set(id, { state: "error", error: "Microphone not available: " + (e as Error).message });
     }
   };
 
-  const next = () => (stopAll(), setI((x) => Math.min(x + 1, questions.length)));
+  /** "Done": stop recording and transcribe (the only stop that keeps the audio). */
+  const finish = () => {
+    const r = rec.current;
+    rec.current = null;
+    if (r?.state === "recording") r.stop();
+  };
+
+  const next = () => {
+    stopAll();
+    if (q && a && a.state !== "done") set(q.itemId, { state: "idle", text: "" });
+    setI((x) => Math.min(x + 1, questions.length));
+  };
   const answered = Object.entries(answers).filter(([, x]) => x.state === "done" && x.text.trim());
 
   const save = async () => {
@@ -131,7 +176,7 @@ export default function VoiceInterview({ visitId, questions, onClose, onSaved }:
           )}
           {a.state === "speaking" && <div className="vi-state">🔊 ClearRoof is asking…</div>}
           {a.state === "recording" && (
-            <button className="btn vi-main vi-rec" onClick={() => rec.current?.stop()}>
+            <button className="btn vi-main vi-rec" onClick={finish}>
               <span className="vi-dot" /> Listening… tap when the answer is done
             </button>
           )}
