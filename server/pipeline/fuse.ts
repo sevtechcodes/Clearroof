@@ -1,5 +1,5 @@
 import { generateJson } from "../gemini.js";
-import { answerable, itemCatalog } from "../checklist.js";
+import { answerable, itemCatalog, sectionGroups } from "../checklist.js";
 import { Checklist, Flag, ItemResult, PhotoTriage, TranscriptClaim, Visit } from "../types.js";
 
 /**
@@ -45,22 +45,34 @@ export async function fuse(
     )
     .join("\n");
 
-  const claimLines = claims
-    .map((c) => `- ${c.itemId} = ${JSON.stringify(c.value)} (segment #${c.segment}: "${c.quote}", conf ${c.confidence})`)
-    .join("\n");
-
-  const overrideLines = Object.entries(overrides)
-    .map(([id, o]) => `- ${id} = ${JSON.stringify(o.value)}${o.note ? ` (${o.note})` : ""}`)
-    .join("\n");
-
-  const r = await generateJson<{ items: Record<string, ItemResult>; flags: Flag[] }>(SYSTEM, [
-    {
-      text:
-        `Checklist items to fill:\n${itemCatalog(answerable(checklist))}\n\n` +
-        `(A) Photo observations:\n${photoLines || "(no photos)"}\n\n` +
-        `(B) Conversation claims:\n${claimLines || "(no transcript claims)"}\n\n` +
-        `Human corrections (ground truth):\n${overrideLines || "(none)"}`,
-    },
-  ]);
-  return { items: r.items ?? {}, flags: r.flags ?? [] };
+  // One call per group of checklist sections, in parallel. Each call sees all photo observations, but only
+  // the claims and corrections for its own items, and raises flags only about its own items.
+  const groups = sectionGroups(answerable(checklist));
+  const parts = await Promise.all(
+    groups.map((g) => {
+      const ids = new Set(g.map((i) => i.id));
+      const claimLines = claims
+        .filter((c) => ids.has(c.itemId))
+        .map((c) => `- ${c.itemId} = ${JSON.stringify(c.value)} (segment #${c.segment}: "${c.quote}", conf ${c.confidence})`)
+        .join("\n");
+      const overrideLines = Object.entries(overrides)
+        .filter(([id]) => ids.has(id))
+        .map(([id, o]) => `- ${id} = ${JSON.stringify(o.value)}${o.note ? ` (${o.note})` : ""}`)
+        .join("\n");
+      return generateJson<{ items: Record<string, ItemResult>; flags: Flag[] }>(SYSTEM, [
+        {
+          text:
+            `Checklist items to fill (one part of the checklist; only raise flags that concern these items or the photos):\n${itemCatalog(g)}\n\n` +
+            `(A) Photo observations:\n${photoLines || "(no photos)"}\n\n` +
+            `(B) Conversation claims:\n${claimLines || "(no transcript claims for these items)"}\n\n` +
+            `Human corrections (ground truth):\n${overrideLines || "(none)"}`,
+        },
+      ]).then((r) => {
+        const items: Record<string, ItemResult> = {};
+        for (const [id, v] of Object.entries(r.items ?? {})) if (ids.has(id)) items[id] = v;
+        return { items, flags: Array.isArray(r.flags) ? r.flags : [] };
+      });
+    }),
+  );
+  return { items: Object.assign({}, ...parts.map((p) => p.items)), flags: parts.flatMap((p) => p.flags) };
 }

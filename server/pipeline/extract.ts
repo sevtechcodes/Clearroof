@@ -1,5 +1,5 @@
 import { generateJson } from "../gemini.js";
-import { answerable, itemCatalog } from "../checklist.js";
+import { answerable, itemCatalog, sectionGroups } from "../checklist.js";
 import { transcriptText } from "../transcript.js";
 import { Checklist, TranscriptClaim, TranscriptSegment } from "../types.js";
 
@@ -27,11 +27,18 @@ Return JSON: { "claims": [ { "itemId": "...", "value": ..., "segment": <segment 
 
 export async function extractClaims(checklist: Checklist, transcript: TranscriptSegment[]): Promise<TranscriptClaim[]> {
   if (!transcript.length) return [];
-  const r = await generateJson<{ claims: TranscriptClaim[] }>(SYSTEM, [
-    {
-      text: `Checklist items:\n${itemCatalog(answerable(checklist))}\n\nTranscript (segments numbered with #):\n${transcriptText(transcript)}`,
-    },
-  ]);
-  const ids = new Set(checklist.items.map((i) => i.id));
-  return (r.claims ?? []).filter((c) => ids.has(c.itemId));
+  const text = transcriptText(transcript);
+  // One call per group of checklist sections, in parallel (the whole conversation each time).
+  const groups = sectionGroups(answerable(checklist));
+  const parts = await Promise.all(
+    groups.map((g) =>
+      generateJson<{ claims: TranscriptClaim[] }>(SYSTEM, [
+        { text: `Checklist items:\n${itemCatalog(g)}\n\nTranscript (segments numbered with #):\n${text}` },
+      ]).then((r) => {
+        const ids = new Set(g.map((i) => i.id));
+        return (Array.isArray(r.claims) ? r.claims : []).filter((c) => c && ids.has(c.itemId));
+      }),
+    ),
+  );
+  return parts.flat();
 }

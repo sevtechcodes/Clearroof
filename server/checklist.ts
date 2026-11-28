@@ -211,3 +211,24 @@ export function itemCatalog(items: ChecklistItem[]): string {
     })
     .join("\n");
 }
+
+/**
+ * Split items into groups of whole checklist sections (max ~`maxPerGroup` items each), in checklist order.
+ * Steps 2 and 3 run one AI call per group in parallel: shorter calls, the same rules, much faster on
+ * long checklists. A section is never split, so related questions are always answered together.
+ */
+export function sectionGroups(items: ChecklistItem[], maxPerGroup = 12): ChecklistItem[][] {
+  const sections: ChecklistItem[][] = [];
+  for (const it of items) {
+    const last = sections.at(-1);
+    if (last && last[0].block === it.block && last[0].segment === it.segment) last.push(it);
+    else sections.push([it]);
+  }
+  const groups: ChecklistItem[][] = [];
+  for (const sec of sections) {
+    const g = groups.at(-1);
+    if (g && g.length + sec.length <= maxPerGroup) g.push(...sec);
+    else groups.push([...sec]);
+  }
+  return groups;
+}
