@@ -45,7 +45,8 @@ gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" --member "service
 echo "  ✓ clearroof-run can read/write gs://${BUCKET} only"
 
 say "Secrets (values come from ${ENV_FILE}; nothing is printed)"
-env_value() { grep -E "^$1=" "$ENV_FILE" | head -1 | cut -d= -f2- | tr -d '\r'; }
+# "|| true": a key that is not in the file yet is fine (set -e would otherwise stop the script).
+env_value() { { grep -E "^$1=" "$ENV_FILE" || true; } | head -1 | cut -d= -f2- | tr -d '\r'; }
 put_secret() { # name value
   local name="$1" value="$2"
   gcloud secrets describe "$name" >/dev/null 2>&1 || gcloud secrets create "$name" --replication-policy automatic >/dev/null
@@ -68,7 +69,7 @@ put_secret gradium-api-key "$(env_value GRADIUM_API_KEY)"
 put_secret vonage-api-key "$(env_value VONAGE_API_KEY)"
 put_secret vonage-api-secret "$(env_value VONAGE_API_SECRET)"
 
-ACCESS_CODE_VALUE="$(env_value ACCESS_CODE)"
+ACCESS_CODE_VALUE="$(env_value DEPLOY_ACCESS_CODE)"
 if [ -z "$ACCESS_CODE_VALUE" ]; then
   ACCESS_CODE_VALUE="clearroof-$(openssl rand -hex 3)"
   printf '\n# Demo access code (first login factor on the deployed app)\nDEPLOY_ACCESS_CODE=%s\n' "$ACCESS_CODE_VALUE" >>"$ENV_FILE"
