@@ -52,7 +52,34 @@
 .rp-photos figcaption b { color: #0d1530; }
 .rp-foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid #e3e7f0; font-size: 10.5px; color: #8a92a6; }
 
+.rp-busy { font-size: 12px; color: #5b6478; }
+.rp-err { font-size: 12.5px; color: #a3172a; }
+.rp-state { margin-left: 8px; font-size: 10px; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.06em; vertical-align: 1px; }
+.rp-state.draft { background: #eff1f6; color: #5b6478; }
+.rp-state.final { background: #e3f6ee; color: #0f8a5f; }
+.rp-edit { margin-left: 6px; display: inline-flex; gap: 6px; }
+.rp-edit .link { padding: 0 2px; font-size: 13px; }
+.rp-editor { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rp-editor input { font: inherit; font-size: 12px; border: 1px solid #c9cfdb; border-radius: 6px; padding: 4px 6px; min-width: 140px; }
+.rp-opt { font: inherit; font-size: 11.5px; border: 1px solid #c9cfdb; background: #fff; border-radius: 999px; padding: 2px 8px; cursor: pointer; }
+.rp-opt.on { background: #0f1d6b; border-color: #0f1d6b; color: #fff; }
+.rp-approve { break-inside: avoid; }
+.rp-open { margin: 0 0 8px; color: #8a5a00; font-size: 12.5px; }
+.rp-sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rp-sign-box { border: 1px dashed #c9cfdb; border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; align-content: start; min-height: 74px; }
+.rp-sign-box.ok { border-style: solid; border-color: #0f8a5f; background: #f3fbf7; }
+.rp-sign-box.stale { border-color: #e0a400; background: #fffaf0; }
+.rp-sign-role { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #5b6478; }
+.rp-sign-name { font-weight: 700; color: #0f8a5f; }
+.rp-sign-at { font-size: 11.5px; color: #5b6478; }
+.rp-sign-stale { font-size: 12px; color: #8a5a00; }
+.rp-sign-form { display: flex; gap: 6px; }
+.rp-sign-form input { font: inherit; font-size: 12.5px; flex: 1; border: 1px solid #c9cfdb; border-radius: 6px; padding: 5px 8px; }
+.rp-sign-note { font-size: 11px; color: #8a92a6; margin: 8px 0 0; }
+.print-only { display: none; }
+
 @media print {
+  .print-only { display: block; color: #8a92a6; }
   @page { size: A4; margin: 12mm; }
   .no-print { display: none !important; }
   .rp { background: #fff; padding: 0; }
@@ -62,3 +89,4 @@
 }
 .rp-critical li, .rp-other li, .rp-table td { min-width: 0; overflow-wrap: anywhere; }
 .rp-src { overflow-wrap: anywhere; word-break: break-word; }
+.rp-sign-box .link { justify-self: start; padding: 0; font-size: 12.5px; }

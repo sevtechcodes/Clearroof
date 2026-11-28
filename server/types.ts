@@ -152,6 +152,8 @@ export interface Visit {
   fusedFrom?: string;
   /** Completed pipeline runs; the UI waits for this to grow after an action (no clock comparison). */
   runs?: number;
+  /** Final review: who approved the report, and the checklist state they approved (any change voids it). */
+  approvals?: { role: "consultant" | "planner"; name: string; account?: string; at: string; fingerprint: string }[];
   status: "idle" | "running" | "done" | "error";
   log: { at: string; step: string; msg: string }[];
   error?: string;

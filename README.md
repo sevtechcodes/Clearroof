@@ -78,6 +78,7 @@ These surface later, as a **second visit** or a surprise on **installation day**
 - **Why this matters.** Critical findings come with the rule behind them and sources (via Tavily), e.g. *"PV mounting on asbestos cement roofs is not permitted under TRGS 519."*
 - **My visits.** Sign in with Google; each consultant sees their own visits, named by customer or address, with progress at a glance.
 - **Planner report.** One printable page per visit (save as PDF): critical findings with "why it matters", open questions, every answer with its evidence and section status, and the photos.
+- **Final review and approval.** In the report, "Review & correct" lets the consultant or planner fix any answer right in the report (instant, no AI call). Both then approve with their name; the report is marked **Final** only when both approvals match the current checklist. Any later change cancels the approval.
 - **Export for the planner** as JSON with Reonic's item and option ids, evidence and findings.
 
 ## Screenshots
@@ -358,6 +359,8 @@ All endpoints are JSON unless noted. When sign-in is on, every endpoint except `
 | `GET` | `/api/visits/:id/photos/:file` | A photo of the visit |
 | `POST` | `/api/visits/:id/photos` | Add photos; only new ones are analysed |
 | `PATCH` | `/api/visits/:id/items/:itemId` | Correct an item: `{ value }`, or `{ clear: true }` to undo. Instant re-validation |
+| `POST` | `/api/visits/:id/approve` | Final review: `{ role: "consultant" \| "planner", name }` approves the report as it is now (stored with a fingerprint of the checklist) |
+| `DELETE` | `/api/visits/:id/approve/:role` | Withdraw an approval. `GET /api/visits/:id` returns `approvals` with `valid: false` once the checklist changed |
 | `POST` | `/api/visits/:id/email` | Email as a source: `{ text }` (pasted text or a raw `.eml`). Headers, quoted-printable/base64 parts, quoted replies and signatures are handled; the paragraphs join the conversation as "Email from …", then the pipeline re-runs |
 | `POST` | `/api/visits/:id/live/:session/audio` | Live check: one short WAV recording → Gradium transcript → checked against the checklist in the background. Returns the session state |
 | `GET` | `/api/visits/:id/live/:session` | Live check state: what was heard, and suggestions that passed the quote and option checks (`new` / `confirms` / `differs`) |

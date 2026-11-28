@@ -59,6 +59,16 @@ export interface Visit {
   status: "idle" | "running" | "done" | "error";
   log: { at: string; step: string; msg: string }[];
   error?: string;
+  runs?: number;
+  /** Final review of the report; `valid` is false when the checklist changed after approving. */
+  approvals?: Approval[];
+}
+
+export interface Approval {
+  role: "consultant" | "planner";
+  name: string;
+  at: string;
+  valid: boolean;
 }
 
 export interface DrawingInfo {
@@ -153,6 +163,11 @@ export const api = {
   deleteConversation: (name: string) => fetch(`/api/conversations/${encodeURIComponent(name)}`, { method: "DELETE" }).then((r) => j(r)),
   features: () => fetch("/api/features").then((r) => j<{ voice: boolean; research: boolean; model: string }>(r)),
   rerun: (id: string) => fetch(`/api/visits/${id}/rerun`, { method: "POST" }).then((r) => j(r)),
+  approve: (id: string, role: Approval["role"], name: string) =>
+    fetch(`/api/visits/${id}/approve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role, name }) }).then((r) =>
+      j<{ approvals: Approval[] }>(r),
+    ),
+  unapprove: (id: string, role: Approval["role"]) => fetch(`/api/visits/${id}/approve/${role}`, { method: "DELETE" }).then((r) => j<{ approvals: Approval[] }>(r)),
   addEmail: (id: string, text: string) =>
     fetch(`/api/visits/${id}/email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }).then((r) =>
       j<{ lines: number; from: string | null; subject: string | null }>(r),

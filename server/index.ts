@@ -256,10 +256,43 @@ app.post("/api/visits", aiLimiter, sizeGuard, upload.fields([{ name: "photos" },
   }
 });
 
+/** The checklist state an approval refers to: every answer, its status and the open findings. */
+function fingerprint(v: Visit): string {
+  const items = Object.entries(v.result?.items ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, r]) => [k, r.status, r.value]);
+  return crypto.createHash("sha256").update(JSON.stringify([items, (v.result?.flags ?? []).map((f) => f.text)])).digest("hex").slice(0, 16);
+}
+const approvalState = (v: Visit) => {
+  const now = v.result ? fingerprint(v) : "";
+  return (v.approvals ?? []).map(({ role, name, at, fingerprint: fp }) => ({ role, name, at, valid: fp === now }));
+};
+
 app.get("/api/visits/:id", async (req, res) => {
   const v = await getVisit(visitId(req.params.id));
   if (!v) return res.status(404).json({ error: "Not found" });
-  res.json({ ...v, photos: v.photos.map(({ file, mimeType }) => ({ file, mimeType })) });
+  const { approvals: _a, ...rest } = v;
+  res.json({ ...rest, approvals: approvalState(v), photos: v.photos.map(({ file, mimeType }) => ({ file, mimeType })) });
+});
+
+/** Final review: the consultant or the planner approves the report as it is now. Any later change voids it. */
+app.post("/api/visits/:id/approve", async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  if (!v.result || v.status === "running") return res.status(409).json({ error: "Wait until the checklist is up to date." });
+  const role = req.body?.role;
+  if (role !== "consultant" && role !== "planner") return res.status(400).json({ error: "Invalid role" });
+  const name = String(req.body?.name ?? "").replace(/[^\p{L}\p{N} .,'-]/gu, "").trim().slice(0, 60);
+  if (!name) return res.status(400).json({ error: "Please enter your name." });
+  v.approvals = [...(v.approvals ?? []).filter((a) => a.role !== role), { role, name, account: userOf(req) || undefined, at: new Date().toISOString(), fingerprint: fingerprint(v) }];
+  await saveVisit(v);
+  res.json({ approvals: approvalState(v) });
+});
+
+app.delete("/api/visits/:id/approve/:role", async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  v.approvals = (v.approvals ?? []).filter((a) => a.role !== req.params.role);
+  await saveVisit(v);
+  res.json({ approvals: approvalState(v) });
 });
 
 app.get("/api/visits/:id/photos/:file", async (req, res) => {
