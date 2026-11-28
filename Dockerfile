@@ -16,8 +16,8 @@ FROM node:22-slim
 ENV NODE_ENV=production PORT=8080
 WORKDIR /app
 COPY package.json package-lock.json ./
-# tsx runs the TypeScript server directly; it is the only dev dependency needed at runtime.
-RUN npm ci --omit=dev --no-audit --no-fund && npm install --no-save --no-audit --no-fund tsx@4 && npm cache clean --force
+# tsx (a runtime dependency) runs the TypeScript server directly, no separate compile step.
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY server ./server
 COPY tsconfig.json ./
 COPY --from=build /app/dist ./dist
@@ -26,4 +26,4 @@ COPY data/cases ./data/cases
 RUN mkdir -p runs && chown -R node:node /app
 USER node
 EXPOSE 8080
-CMD ["npx", "tsx", "server/index.ts"]
+CMD ["node", "--import", "tsx", "server/index.ts"]
