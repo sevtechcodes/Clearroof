@@ -24,7 +24,6 @@ const STATUS_LABEL: Record<Status, string> = {
 };
 const STATUS_HELP: Record<string, string> = {
   all: "Every question in this checklist",
-  attention: "Conflicts, answers to check and missing answers",
   filled: "Answered with evidence from a photo or the conversation",
   conflict: "Photo and conversation disagree: pick the right answer",
   needs_human: "The AI is unsure or has no evidence: please confirm",
@@ -65,7 +64,7 @@ const ATTENTION: Status[] = ["conflict", "needs_human", "missing"];
 const OUTLINE_ORDER = ["missing", "conflict", "needs_human", "filled"] as const;
 const OUTLINE_WORD: Record<string, string> = { missing: "missing", conflict: "conflict", needs_human: "to check" };
 
-type Filter = "all" | "attention" | Status;
+type Filter = "all" | Status;
 type Focus = { segment: number; quote?: string } | null;
 
 const fmt = (value: unknown): string => {
@@ -220,7 +219,6 @@ export default function VisitView({ id }: { id: string }) {
     const r = results[it.id];
     if (filter === "all") return true;
     if (!r) return false;
-    if (filter === "attention") return ATTENTION.includes(r.status);
     return r.status === filter;
   };
 
@@ -334,10 +332,10 @@ export default function VisitView({ id }: { id: string }) {
                 {readiness}% answered · {v.photos.length} photo{v.photos.length === 1 ? "" : "s"} · {v.transcript.length ? `conversation (${v.transcript.length} lines)` : "no conversation"}
               </div>
               <div className="chips">
-                {(["all", "attention", "filled", "conflict", "needs_human", "missing"] as Filter[]).map((s) => (
+                {(["all", "filled", "conflict", "needs_human", "missing"] as Filter[]).map((s) => (
                   <button key={s} className={`chip ${s} ${filter === s ? "on" : ""}`} onClick={() => setFilter(s)} title={STATUS_HELP[s]}>
-                    {s === "all" ? "All" : s === "attention" ? "⚑ Needs your attention" : STATUS_LABEL[s as Status]}{" "}
-                    <b>{s === "all" ? counted.length : s === "attention" ? openCount : counts[s] ?? 0}</b>
+                    {s === "all" ? "All" : STATUS_LABEL[s as Status]}{" "}
+                    <b>{s === "all" ? counted.length : counts[s] ?? 0}</b>
                   </button>
                 ))}
               </div>
@@ -499,7 +497,7 @@ export default function VisitView({ id }: { id: string }) {
               );
             })}
             {filter !== "all" && !groups.some((g) => g.items.some(visibleItem)) && (
-              <div className="empty">🎉 Nothing here. {filter === "attention" && "Every item is resolved."}</div>
+              <div className="empty">🎉 Nothing here.</div>
             )}
           </section>
 

@@ -145,8 +145,6 @@ select:focus, textarea:focus { outline: 2px solid var(--brand-soft); border-colo
 .chip { border: 1px solid transparent; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; background: var(--gray-bg); color: var(--ink-2); white-space: nowrap; }
 .chip b { font-weight: 800; }
 .chip.on { border-color: currentColor; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.03); }
-.chip.attention { background: #fff; border-color: var(--line); color: var(--bad); }
-.chip.attention.on { border-color: var(--bad); }
 .chip.filled { background: var(--ok-bg); color: var(--ok); }
 .chip.human { background: var(--ok); color: #fff; }
 .chip.missing { background: var(--bad-bg); color: var(--bad); }
