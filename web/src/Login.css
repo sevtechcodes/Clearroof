@@ -90,3 +90,11 @@
   .auth { grid-template-rows: auto 1fr; min-height: 100vh; }
   .auth-panel { justify-content: flex-start; }
 }
+
+/* Keep me signed in · forgot password · create account */
+.auth-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; font-size: 13.5px; }
+.auth-row a, .auth-create a { color: #3a4ff0; text-decoration: none; font-weight: 600; }
+.auth-row a:hover, .auth-create a:hover { text-decoration: underline; }
+.auth-check { display: inline-flex; align-items: center; gap: 8px; color: #344054; cursor: pointer; user-select: none; }
+.auth-check input { width: 16px; height: 16px; accent-color: #3a4ff0; margin: 0; cursor: pointer; }
+.auth-create { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid #e3e7f0; font-size: 13.5px; color: #5b6478; text-align: center; }

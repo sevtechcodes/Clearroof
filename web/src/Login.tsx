@@ -44,6 +44,10 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
   const button = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Read inside Google's callback, so keep it in a ref (the callback is created once).
+  const [remember, setRemember] = useState(true);
+  const rememberRef = useRef(true);
+  rememberRef.current = remember;
 
   useEffect(() => {
     let cancelled = false;
@@ -60,7 +64,7 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
               const r = await fetch("/api/auth/google", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ credential }),
+                body: JSON.stringify({ credential, remember: rememberRef.current }),
               });
               const j = await r.json().catch(() => ({}));
               if (!r.ok) throw new Error(j.error ?? "Sign-in failed.");
@@ -147,6 +151,23 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
               </div>
             )}
           </div>
+
+          <div className="auth-row">
+            <label className="auth-check">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              <span>Keep me signed in</span>
+            </label>
+            <a href="https://accounts.google.com/signin/recovery" target="_blank" rel="noreferrer">
+              Forgot your password?
+            </a>
+          </div>
+
+          <p className="auth-create">
+            No Google account?{" "}
+            <a href="https://accounts.google.com/signup" target="_blank" rel="noreferrer">
+              Create one
+            </a>
+          </p>
 
           <p className="auth-legal">
             <I d={Icon.lock} /> Your visits are private to you, stored in the EU. <a href="/privacy.html">Privacy</a>

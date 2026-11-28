@@ -9,7 +9,7 @@ import { getOwner, setOwner } from "./store.js";
  *
  *  - The browser gets a Google ID token from Google Identity Services ("Sign in with Google").
  *  - The server verifies it (signature, audience = our client id, issuer, expiry, verified email)
- *    and issues its own signed, httpOnly session cookie (12 h).
+ *    and issues its own signed, httpOnly session cookie (12 h, or 30 days with "Keep me signed in").
  *  - Every visit belongs to the person who created it. Nobody else can open it, even with the link.
  *  - Optional allowlist: ALLOWED_EMAILS="anna@x.com,@reonic.de" (emails or @domains).
  *
@@ -17,7 +17,8 @@ import { getOwner, setOwner } from "./store.js";
  */
 
 const COOKIE = "cr_session";
-const TTL_MS = 12 * 60 * 60 * 1000;
+const TTL_MS = 12 * 60 * 60 * 1000; // default session
+const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000; // "Keep me signed in"
 
 const clientId = () => process.env.GOOGLE_CLIENT_ID ?? "";
 export const authEnabled = () => !!clientId();
@@ -43,13 +44,13 @@ const sign = (payload: string) => crypto.createHmac("sha256", secret()).update(p
 const safeEqual = (a: string, b: string) =>
   crypto.timingSafeEqual(crypto.createHash("sha256").update(a).digest(), crypto.createHash("sha256").update(b).digest());
 
-function issueSession(res: Response, s: Omit<Session, "exp">) {
-  const body = Buffer.from(JSON.stringify({ ...s, exp: Date.now() + TTL_MS })).toString("base64url");
+function issueSession(res: Response, s: Omit<Session, "exp">, ttl = TTL_MS) {
+  const body = Buffer.from(JSON.stringify({ ...s, exp: Date.now() + ttl })).toString("base64url");
   res.cookie(COOKIE, `${body}.${sign(body)}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    maxAge: TTL_MS,
+    maxAge: ttl,
     path: "/",
   });
 }
@@ -106,7 +107,7 @@ authRouter.post("/api/auth/google", strict, express.json({ limit: "8kb" }), asyn
     const p = ticket.getPayload();
     if (!p?.email || !p.email_verified) return res.status(401).json({ error: "Your Google account has no verified email address." });
     if (!allowed(p.email)) return res.status(403).json({ error: `${p.email} is not allowed to use this demo.` });
-    issueSession(res, { email: p.email.toLowerCase(), name: p.name ?? p.email });
+    issueSession(res, { email: p.email.toLowerCase(), name: p.name ?? p.email }, req.body?.remember === true ? REMEMBER_MS : TTL_MS);
     res.json({ ok: true });
   } catch (err) {
     console.warn("Google sign-in rejected:", (err as Error).message);
