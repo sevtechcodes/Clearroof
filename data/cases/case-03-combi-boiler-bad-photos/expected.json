@@ -1,0 +1,15 @@
+{
+  "_about": "Combi boiler with no tank vs homeowner claiming a tank; unusable meter + heating photos; neighbour very close; no roof photos missing but meter info unknown.",
+  "items": {
+    "implementation_timeline": { "value": "In 4–6 months", "status": "filled" },
+    "roof_tile_type": { "value": "Beaver tail", "status": "filled" },
+    "hot_water_supply": { "status": ["conflict", "needs_human"] },
+    "hp_distance_neighbours": { "value": "<5 m", "status": ["filled", "needs_human"] },
+    "meter_cabinet_replacement": { "status": ["missing", "needs_human"] },
+    "photo_house_connection_box": { "status": "missing" },
+    "photos_meter_cabinet": { "status": ["needs_human", "missing"] },
+    "customer_signature": { "status": "skipped" }
+  },
+  "flags_must_include": ["tank"],
+  "photo_quality_issue": ["02_meter_cabinet_dark.jpg", "04_heating_reflection.jpg"]
+}

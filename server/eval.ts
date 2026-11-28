@@ -45,6 +45,8 @@ function score(expected: any, r: VisitResult): Check[] {
   const flagText = r.flags.map((f) => f.text.toLowerCase()).join(" | ");
   for (const k of expected.flags_must_include ?? [])
     checks.push({ name: `flag: ${k}`, pass: flagText.includes(k.toLowerCase()), got: flagText.slice(0, 80), want: k });
+  for (const k of expected.flags_must_not_include ?? [])
+    checks.push({ name: `no flag: ${k}`, pass: !flagText.includes(k.toLowerCase()), got: flagText.slice(0, 80), want: `not "${k}"` });
   for (const f of expected.photo_quality_issue ?? [])
     checks.push({ name: `quality: ${f}`, pass: r.flags.some((x) => x.kind === "quality" && x.text.includes(f)), got: "", want: "quality flag" });
   return checks;

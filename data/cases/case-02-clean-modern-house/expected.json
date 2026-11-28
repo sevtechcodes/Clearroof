@@ -1,0 +1,60 @@
+{
+  "_about": "Control case: modern house, sources agree, nothing missing. The copilot should NOT invent problems.",
+  "items": {
+    "implementation_timeline": {
+      "value": "In 2–3 months",
+      "status": "filled"
+    },
+    "roof_tile_type": {
+      "value": "Frankfurt pan tile",
+      "status": "filled"
+    },
+    "roof_obstacles": {
+      "status": [
+        "filled",
+        "needs_human"
+      ]
+    },
+    "scaffolding_possible": {
+      "value": "Yes",
+      "status": "filled"
+    },
+    "meter_cabinet_replacement": {
+      "value": "No",
+      "status": [
+        "filled",
+        "needs_human"
+      ]
+    },
+    "hot_water_supply": {
+      "value": [
+        "Hot water tank"
+      ],
+      "status": "filled"
+    },
+    "hp_distance_neighbours": {
+      "value": ">50 m",
+      "status": "filled"
+    },
+    "photo_house_connection_box": {
+      "status": "filled",
+      "contains": [
+        "04_house_connection_box.jpg"
+      ]
+    },
+    "photos_meter_cabinet": {
+      "contains": [
+        "03_meter_cabinet_modern.jpg"
+      ]
+    },
+    "customer_signature": {
+      "status": "skipped"
+    }
+  },
+  "flags_must_include": [],
+  "flags_must_not_include": [
+    "asbestos",
+    "meter cabinet: replacement"
+  ],
+  "_notes": "Generated photo 01 has a cross gable and photo 06 shows panels on the roof; the copilot correctly reported both, so roof_obstacles is not pinned to 'None'."
+}

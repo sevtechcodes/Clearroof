@@ -146,7 +146,10 @@ export function validate(
   ];
   const riskTexts = Object.values(triage)
     .filter((t) => files.has(t.file))
-    .flatMap((t) => [...t.risks, ...t.observations.map((o) => o.fact)].map((txt) => ({ txt, file: t.file })));
+    // Only reported risks (not neutral observations), and never sentences that negate the problem
+    // ("no replacement needed", "not asbestos") — the clean-house test case caught that false alarm.
+    .flatMap((t) => t.risks.map((txt) => ({ txt, file: t.file })))
+    .filter((r) => !/\b(no|not|without|none|n't)\b[^.]{0,40}(replace|asbest|outdated|old|tank)/i.test(r.txt));
   for (const rule of RULES) {
     const hits = riskTexts.filter((r) => rule.re.test(r.txt));
     if (hits.length)

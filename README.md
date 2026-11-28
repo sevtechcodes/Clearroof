@@ -47,6 +47,12 @@ Each folder in `data/cases/<case>/` holds:
 | Case | What it tests | Result |
 |---|---|---|
 | case-01-asbestos-old-meter | Asbestos roof, old meter cabinet the homeowner calls "fine", hot water conflict (photo shows a tank, homeowner says "small heater under the sink"), missing house connection box photo, blurry photo with a finger in it | 21/21 (gemini-4-hydrogen, ~40 s) |
+| case-02-clean-modern-house | Control case: modern house where both sources agree. The copilot must not invent problems (no asbestos or meter cabinet alarm) | 19/19 |
+| case-03-combi-boiler-bad-photos | Homeowner claims "a big tank" but the photo shows a combi boiler; meter cabinet photo too dark to use; heating photo ruined by a reflection; neighbour wall 3 m away | 14/14 |
+
+**Total: 54/54 checks** with `gemini-4-hydrogen`.
+
+**What the tests taught us:** the clean-house case caught a false alarm. A domain rule fired on "no replacement needed". The rules now only react to risks the model reports, and never to sentences that negate the problem. The tests also showed the copilot spotting details we hadn't planned, such as existing solar panels the image generator added to a roof.
 
 ## Partner technologies
 

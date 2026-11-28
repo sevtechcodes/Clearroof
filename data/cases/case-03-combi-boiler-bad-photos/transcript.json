@@ -1,0 +1,10 @@
+{ "segments": [
+  { "speaker": "Consultant", "timestamp": "00:00:03", "text": "So you are thinking about a heat pump first?" },
+  { "speaker": "Homeowner", "timestamp": "00:00:08", "text": "Yes, the heat pump is the priority, and solar if the roof allows it. We are not in a hurry, maybe in four to six months." },
+  { "speaker": "Consultant", "timestamp": "00:00:40", "text": "How is your hot water made today?" },
+  { "speaker": "Homeowner", "timestamp": "00:00:45", "text": "We have a big hot water tank in the basement, I'm quite sure." },
+  { "speaker": "Consultant", "timestamp": "00:01:30", "text": "Where could the outdoor unit go?" },
+  { "speaker": "Homeowner", "timestamp": "00:01:35", "text": "Only in the passage at the back. The neighbour's wall is really close, three metres maybe." },
+  { "speaker": "Consultant", "timestamp": "00:02:10", "text": "I couldn't really see the meter cabinet, the light down there is broken." },
+  { "speaker": "Homeowner", "timestamp": "00:02:14", "text": "Sorry about that. I have no idea how old it is." }
+] }

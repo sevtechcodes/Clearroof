@@ -1,0 +1,64 @@
+{
+  "name": "Mini checklist (built from the CONTEXT.md example items)",
+  "blocks": [
+    {
+      "title": "PV",
+      "segments": [
+        {
+          "title": "PV: Basic customer info",
+          "items": [
+            { "id": "implementation_timeline", "type": "Radio", "label": "When should the project be implemented?", "options": ["ASAP", "In 2–3 months", "In 4–6 months", "Later than 6 months"] },
+            { "id": "customer_wishes", "type": "Freetext", "label": "What does the customer want?" }
+          ]
+        },
+        {
+          "title": "PV: Roof planning",
+          "items": [
+            { "id": "roof_tile_type", "type": "Radio", "label": "Roof tile type", "options": ["Beaver tail", "Flat tile", "Hollow pan tile", "Frankfurt pan tile", "Other"] },
+            { "id": "roof_obstacles", "type": "Checkbox", "label": "Obstacles on the roof", "options": ["Chimney", "Skylight", "Dormer", "Satellite dish", "None"] },
+            { "id": "photos_roof", "type": "Image", "label": "Photos of the roof surfaces" }
+          ]
+        },
+        {
+          "title": "PV: Meter cabinet",
+          "items": [
+            { "id": "meter_cabinet_replacement", "type": "Radio", "label": "Meter cabinet replacement needed?", "options": ["Yes", "No", "Not sure"] },
+            { "id": "photos_meter_cabinet", "type": "Image", "label": "Photo of the meter cabinet" },
+            { "id": "photo_house_connection_box", "type": "Image", "label": "Photo of the house connection box" }
+          ]
+        },
+        {
+          "title": "PV: Building & scaffolding",
+          "items": [
+            { "id": "scaffolding_possible", "type": "Radio", "label": "Can scaffolding be set up?", "options": ["Yes", "No"] }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Heat pump",
+      "segments": [
+        {
+          "title": "Heat pump: Basics",
+          "items": [
+            { "id": "hot_water_supply", "type": "Checkbox", "label": "How is hot water supplied?", "options": ["Hot water tank", "Instantaneous water heater"] },
+            { "id": "photos_heating", "type": "Image", "label": "Photo of the current heating system" }
+          ]
+        },
+        {
+          "title": "Heat pump: Outdoor area",
+          "items": [
+            { "id": "hp_distance_neighbours", "type": "Radio", "label": "Distance of the heat pump location to neighbouring buildings", "options": [">50 m", "20–50 m", "10–20 m", "5–10 m", "<5 m"] },
+            { "id": "photos_hp_location", "type": "Image", "label": "Photos of the planned heat pump location" }
+          ]
+        },
+        {
+          "title": "Sign-off",
+          "items": [
+            { "id": "customer_signature", "type": "Signature", "label": "Customer signature" }
+          ]
+        }
+      ]
+    }
+  ]
+}

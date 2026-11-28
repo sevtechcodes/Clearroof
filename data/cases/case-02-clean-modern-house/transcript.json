@@ -1,0 +1,16 @@
+{ "segments": [
+  { "speaker": "Consultant", "timestamp": "00:00:04", "text": "Nice house. What are you hoping to achieve?" },
+  { "speaker": "Homeowner", "timestamp": "00:00:09", "text": "We want solar panels with a battery, and later a heat pump to replace the gas boiler." },
+  { "speaker": "Consultant", "timestamp": "00:00:20", "text": "When would you like to start?" },
+  { "speaker": "Homeowner", "timestamp": "00:00:24", "text": "No rush. In two to three months would be perfect." },
+  { "speaker": "Consultant", "timestamp": "00:01:05", "text": "The house is from 2005, right? Roof is concrete tiles?" },
+  { "speaker": "Homeowner", "timestamp": "00:01:10", "text": "Yes, built in 2005, those standard grey Frankfurt tiles." },
+  { "speaker": "Consultant", "timestamp": "00:01:40", "text": "Any problem putting up scaffolding around the house?" },
+  { "speaker": "Homeowner", "timestamp": "00:01:44", "text": "No, there is space on all sides." },
+  { "speaker": "Consultant", "timestamp": "00:02:20", "text": "And hot water comes from the tank next to the boiler?" },
+  { "speaker": "Homeowner", "timestamp": "00:02:24", "text": "Exactly, a 200 litre tank." },
+  { "speaker": "Consultant", "timestamp": "00:03:00", "text": "For the heat pump, the side of the house would work. How far are the neighbours?" },
+  { "speaker": "Homeowner", "timestamp": "00:03:05", "text": "Very far, there's only the field. The next house is well over fifty metres away." },
+  { "speaker": "Consultant", "timestamp": "00:03:50", "text": "Your electrician renewed the meter cabinet?" },
+  { "speaker": "Homeowner", "timestamp": "00:03:54", "text": "Yes, two years ago, with space for a second meter." }
+] }
