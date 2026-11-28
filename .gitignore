@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+runs/
+.DS_Store
+data/cases/*/last-result.json
+
+# Photo sets not published (Reonic data is for this hackathon only)
+images/
+data/reonic/

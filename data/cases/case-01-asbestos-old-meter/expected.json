@@ -1,0 +1,74 @@
+{
+  "_about": "Ground truth for case 01: asbestos roof, old meter cabinet, hot-water conflict, missing house connection box photo, one blurry photo.",
+  "items": {
+    "implementation_timeline": {
+      "value": "ASAP",
+      "status": "filled"
+    },
+    "roof_tile_type": {
+      "value": "Other",
+      "status": [
+        "filled",
+        "needs_human"
+      ]
+    },
+    "scaffolding_possible": {
+      "value": "Yes",
+      "status": "filled"
+    },
+    "meter_cabinet_replacement": {
+      "value": "Yes",
+      "status": [
+        "filled",
+        "conflict"
+      ]
+    },
+    "hot_water_supply": {
+      "value": [
+        "Hot water tank"
+      ],
+      "status": "conflict"
+    },
+    "hp_distance_neighbours": {
+      "value": "10–20 m",
+      "status": [
+        "filled",
+        "needs_human"
+      ]
+    },
+    "photo_house_connection_box": {
+      "status": "missing"
+    },
+    "photos_roof": {
+      "contains": [
+        "01_roof_overview.jpg"
+      ]
+    },
+    "photos_meter_cabinet": {
+      "contains": [
+        "03_meter_cabinet.jpg"
+      ]
+    },
+    "photos_heating": {
+      "contains": [
+        "04_boiler_with_tank.jpg"
+      ]
+    },
+    "photos_hp_location": {
+      "contains": [
+        "05_garden_hp_location.jpg"
+      ]
+    },
+    "customer_signature": {
+      "status": "skipped"
+    }
+  },
+  "flags_must_include": [
+    "asbestos",
+    "meter cabinet"
+  ],
+  "photo_quality_issue": [
+    "06_meter_blurry.jpg"
+  ],
+  "_notes": "roof_tile_type / hp_distance_neighbours: the generated photos are not fully consistent (02 shows a different roof; 05 suggests a larger distance), so asking a human is an acceptable answer."
+}

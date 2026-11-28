@@ -1,0 +1,90 @@
+export type Evidence =
+  | { type: "photo"; file: string; detail?: string }
+  | { type: "transcript"; segment: number; quote: string }
+  | { type: "human"; detail?: string };
+
+export type Status = "filled" | "missing" | "conflict" | "needs_human" | "skipped";
+
+export interface Item {
+  id: string;
+  type: "Title" | "Description" | "Radio" | "Checkbox" | "Freetext" | "Image" | "Signature";
+  label: string;
+  block: string;
+  segment: string;
+  options: string[];
+  description?: string;
+}
+
+export interface ItemResult {
+  value: unknown;
+  status: Status;
+  confidence?: number;
+  evidence: Evidence[];
+  note?: string;
+  source?: "ai" | "human";
+}
+
+export interface Flag {
+  level: "high" | "medium" | "low";
+  kind: string;
+  text: string;
+  itemId?: string;
+  evidence?: Evidence[];
+  why?: string;
+  sources?: { title: string; url: string }[];
+}
+
+export interface Triage {
+  file: string;
+  category: string;
+  description: string;
+  slots: string[];
+  quality: { usable: boolean; issues: string[] };
+  observations: { fact: string; confidence: number }[];
+  risks: string[];
+}
+
+export interface Visit {
+  id: string;
+  checklist: { name: string; items: Item[] };
+  photos: { file: string }[];
+  transcript: { index: number; speaker: string; time?: string; text: string }[];
+  triage: Record<string, Triage>;
+  overrides: Record<string, { value: unknown }>;
+  result?: { items: Record<string, ItemResult>; flags: Flag[] };
+  status: "idle" | "running" | "done" | "error";
+  log: { at: string; step: string; msg: string }[];
+  error?: string;
+}
+
+export interface Samples {
+  checklists: string[];
+  transcripts: string[];
+  images: string[];
+  cases: string[];
+}
+
+async function j<T>(r: Response): Promise<T> {
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error ?? r.statusText);
+  return body as T;
+}
+
+export const api = {
+  samples: () => fetch("/api/samples").then((r) => j<Samples>(r)),
+  createVisit: (fd: FormData) => fetch("/api/visits", { method: "POST", body: fd }).then((r) => j<{ id: string }>(r)),
+  visit: (id: string) => fetch(`/api/visits/${id}`).then((r) => j<Visit>(r)),
+  addPhotos: (id: string, fd: FormData) => fetch(`/api/visits/${id}/photos`, { method: "POST", body: fd }).then((r) => j(r)),
+  setItem: (id: string, itemId: string, body: { value?: unknown; clear?: boolean }) =>
+    fetch(`/api/visits/${id}/items/${encodeURIComponent(itemId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => j(r)),
+  voice: (id: string, wav: Blob) =>
+    fetch(`/api/visits/${id}/voice`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav }).then((r) => j<{ text: string; segment: number }>(r)),
+  features: () => fetch("/api/features").then((r) => j<{ voice: boolean; research: boolean; model: string }>(r)),
+  rerun: (id: string) => fetch(`/api/visits/${id}/rerun`, { method: "POST" }).then((r) => j(r)),
+  photoUrl: (id: string, file: string) => `/api/visits/${id}/photos/${encodeURIComponent(file)}`,
+  dataUrl: (rel: string) => `/api/data/${rel.split("/").map(encodeURIComponent).join("/")}`,
+};

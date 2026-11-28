@@ -1,0 +1,18 @@
+{
+  "segments": [
+    { "speaker": "Consultant", "timestamp": "00:00:05", "text": "Thanks for having me. So you're interested in solar panels and maybe a heat pump?" },
+    { "speaker": "Homeowner", "timestamp": "00:00:12", "text": "Yes, both. Our gas bill went through the roof last winter. We want to get off gas and produce our own power." },
+    { "speaker": "Consultant", "timestamp": "00:00:25", "text": "Understood. When would you like to have it done?" },
+    { "speaker": "Homeowner", "timestamp": "00:00:30", "text": "As soon as possible, honestly. Ideally before next winter." },
+    { "speaker": "Consultant", "timestamp": "00:01:02", "text": "Let's talk about the roof. Do you know what it's covered with?" },
+    { "speaker": "Homeowner", "timestamp": "00:01:08", "text": "It's the original roof from 1978, those grey wavy sheets. Never had a problem with it." },
+    { "speaker": "Consultant", "timestamp": "00:01:20", "text": "Okay, I took some pictures from the garden. Is there space around the house for scaffolding?" },
+    { "speaker": "Homeowner", "timestamp": "00:01:26", "text": "Sure, the driveway on the left side is wide, and the garden is open at the back." },
+    { "speaker": "Consultant", "timestamp": "00:02:10", "text": "How do you get hot water at the moment?" },
+    { "speaker": "Homeowner", "timestamp": "00:02:15", "text": "I think we just have a small heater under the sink in the kitchen, and the boiler does the rest somehow." },
+    { "speaker": "Consultant", "timestamp": "00:03:40", "text": "Where would you see the outdoor unit of the heat pump?" },
+    { "speaker": "Homeowner", "timestamp": "00:03:46", "text": "Behind the house next to the terrace. The neighbours' house is quite far, maybe 15 metres." },
+    { "speaker": "Consultant", "timestamp": "00:04:30", "text": "And the meter cabinet is in the basement?" },
+    { "speaker": "Homeowner", "timestamp": "00:04:34", "text": "Yes, it's down there. It's old but it works fine, I don't think it needs anything." }
+  ]
+}
