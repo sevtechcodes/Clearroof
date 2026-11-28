@@ -12,7 +12,7 @@ import { blockName, sectionLook, sectionName } from "./sectionNames";
 import RouteLegend from "./RouteLegend";
 import { houseRoutes } from "./houseRoutes";
 import { houseFacts } from "./houseFacts";
-import { buildFollowUp, FollowUpCard, FollowUpDialog } from "./FollowUp";
+import { buildFollowUp, FollowUpDialog } from "./FollowUp";
 import { AddPhotoButton } from "./PhotoLibrary";
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -89,7 +89,6 @@ export default function VisitView({ id }: { id: string }) {
   // 3D only where the browser supports WebGL; any 3D failure falls back to the 2D house.
   const [has3d, setHas3d] = useState(() => webglAvailable());
   const [view3d, setView3d] = useState(has3d);
-  const [allCritical, setAllCritical] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState(false);
   const saveName = async () => {
@@ -186,12 +185,19 @@ export default function VisitView({ id }: { id: string }) {
   const high = v.result?.flags.filter((f) => f.level === "high") ?? [];
   const firstRun = !v.result;
   const ready = openCount === 0 && high.length === 0 && v.status !== "error";
-  const title = ready
-    ? "Ready for the planner"
-    : openCount === 0
-      ? `All answered · ${high.length} critical finding${high.length > 1 ? "s" : ""} to pass on`
-      : `${openCount} question${openCount > 1 ? "s" : ""} need${openCount === 1 ? "s" : ""} your review`;
   const todo = buildFollowUp(v);
+  const todoCount = todo.photos.length + todo.questions.length + todo.confirm.length;
+  const title = ready ? "✓ Ready for the planner" : todoCount ? `${todoCount} still open` : "All answered";
+  const todoParts = [
+    todo.photos.length && `${todo.photos.length} photo${todo.photos.length > 1 ? "s" : ""} to take`,
+    todo.questions.length && `${todo.questions.length} question${todo.questions.length > 1 ? "s" : ""} for the homeowner`,
+    todo.confirm.length && `${todo.confirm.length} answer${todo.confirm.length > 1 ? "s" : ""} to confirm`,
+  ].filter(Boolean);
+  const findings = (v.result?.flags ?? []).filter((f) => f.kind !== "missing");
+  const showCritical = () => {
+    setTab("flags");
+    document.querySelector(".side")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   /** Show one item in the checklist: clear filters so it is rendered, then scroll to it and flash it. */
   const jumpTo = (itemId: string) => {
     setFollowUp(false);
@@ -325,9 +331,12 @@ export default function VisitView({ id }: { id: string }) {
                 )}
               </div>
               <div className="ov-title">{title}</div>
-              <div className="muted sm">
-                {v.photos.length} photo{v.photos.length === 1 ? "" : "s"} · {v.transcript.length ? `conversation (${v.transcript.length} lines)` : "no conversation"}
-              </div>
+              {todoParts.length > 0 && <div className="ov-sub">{todoParts.join(" · ")}</div>}
+              {high.length > 0 && (
+                <button className="ov-crit" onClick={showCritical}>
+                  ⚠ {high.length} critical finding{high.length > 1 ? "s" : ""} for the planner →
+                </button>
+              )}
               <div className="chips">
                 {(["all", "filled", "conflict", "needs_human", "missing"] as Filter[]).filter((s) => s === "all" || s === filter || (counts[s] ?? 0) > 0).map((s) => (
                   <button key={s} className={`chip ${s} ${filter === s ? "on" : ""}`} onClick={() => setFilter(s)} title={STATUS_HELP[s]}>
@@ -338,6 +347,20 @@ export default function VisitView({ id }: { id: string }) {
               </div>
             </div>
             <div className="ov-actions">
+              {todoCount > 0 && (
+                <button className="btn primary" disabled={running} onClick={() => setFollowUp(true)} title="Photos to take, questions to ask and answers to confirm">
+                  Fill the gaps
+                </button>
+              )}
+              <a
+                className={"btn ghost" + (running || v.status === "error" ? " disabled" : "")}
+                href={`?visit=${encodeURIComponent(v.id)}&report=1`}
+                target="_blank"
+                rel="noreferrer"
+                title="A printable report for the planner (save as PDF)"
+              >
+                📄 Planner report
+              </a>
               <AddPhotoButton
                 disabled={running}
                 onFiles={(list) =>
@@ -369,43 +392,15 @@ export default function VisitView({ id }: { id: string }) {
                   }
                 }}
               />
-              <button className="btn ghost" disabled={running} onClick={() => act(api.rerun(id))}>↻ Re-run</button>
-              <a
-                className={"btn primary" + (running || v.status === "error" ? " disabled" : "")}
-                href={`?visit=${encodeURIComponent(v.id)}&report=1`}
-                target="_blank"
-                rel="noreferrer"
-                title="A printable report for the planner (save as PDF)"
-              >
-                📄 Planner report
-              </a>
-              <button className="btn ghost" disabled={running || v.status === "error"} onClick={exportJson} title="Answers with Reonic's item and option ids, evidence and flags (JSON)">
-                ⬇ Export JSON
+              <button className="btn ghost" disabled={running} onClick={() => act(api.rerun(id))} title="Analyse the photos and conversation again (your corrections are kept)">
+                ↻ Re-run
+              </button>
+              <button className="btn ghost" disabled={running || v.status === "error"} onClick={exportJson} title="The filled checklist in Reonic's format (item and option ids), with evidence and findings">
+                ⬇ Export for Reonic (JSON)
               </button>
             </div>
           </div>
 
-          <FollowUpCard list={todo} pct={readiness} onOpen={() => setFollowUp(true)} />
-
-          {high.length > 0 && (
-            <div className="critical">
-              <span className="crit-icon">⚠</span>
-              <div>
-                <b>{high.length} critical finding{high.length > 1 ? "s" : ""} for the planner</b>
-                <ul>
-                  {(allCritical ? high : high.slice(0, 3)).map((f, i) => {
-                    const t = humanize(v, f.text);
-                    return <li key={i}>{allCritical || t.length <= 160 ? t : t.slice(0, 160) + "…"}</li>;
-                  })}
-                </ul>
-                {high.length > 3 || high.some((f) => humanize(v, f.text).length > 160) ? (
-                  <button className="link crit-more" onClick={() => setAllCritical((x) => !x)}>
-                    {allCritical ? "Show less" : `Show all ${high.length}`}
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          )}
           </div>
           )}
           </div>
@@ -466,11 +461,11 @@ export default function VisitView({ id }: { id: string }) {
 
           <aside className="side">
             <div className="tabs">
-              <button className={tab === "flags" ? "on" : ""} onClick={() => setTab("flags")} title="Everything the planner should know">Findings <b>{v.result?.flags.length ?? 0}</b></button>
+              <button className={tab === "flags" ? "on" : ""} onClick={() => setTab("flags")} title="Everything the planner should know">Findings <b>{findings.length}</b></button>
               <button className={tab === "photos" ? "on" : ""} onClick={() => setTab("photos")}>Photos <b>{v.photos.length}</b></button>
               <button className={tab === "transcript" ? "on" : ""} onClick={() => setTab("transcript")}>Conversation</button>
             </div>
-            {tab === "flags" && <Flags flags={v.result?.flags ?? []} visit={v} onEvidence={showEvidence} />}
+            {tab === "flags" && <Flags flags={findings} visit={v} onEvidence={showEvidence} />}
             {tab === "photos" && <Photos v={v} onOpen={setLightbox} />}
             {tab === "transcript" && <Transcript v={v} focus={focusSeg} />}
           </aside>
@@ -925,3 +920,4 @@ function Lightbox({ v, file, onClose, onNav }: { v: Visit; file: string; onClose
     </div>
   );
 }
+

@@ -1,7 +1,6 @@
 /* Review-screen additions (kept separate from styles.css). */
 .hero-row > *, .visit-grid > * { min-width: 0; }
 .house-card { max-width: 100%; }
-.crit-more { margin-top: 6px; padding: 0; font-weight: 600; }
 .ask { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #eef6ff; border: 1px solid #cfe2ff; font-size: 13px; color: #123a72; }
 .confirm { margin-top: 6px; padding: 0; font-weight: 600; }
 .hidden-item { opacity: 0.6; border-left-color: transparent !important; }
@@ -109,3 +108,12 @@ svg.house text.z-lbl { fill: #10203f; stroke: rgba(255, 255, 255, 0.92); stroke-
 .house .switch rect { fill: #ffffff; stroke: #1f2937; stroke-width: 1.4; }
 .house .switch circle { fill: #ef4444; stroke: #7f1d1d; stroke-width: 0.8; }
 .house .switch line { stroke: #fde047; stroke-width: 1.6; stroke-linecap: round; }
+/* Summary card: what is open, critical findings link */
+.ov-sub { color: var(--ink-2, #475467); font-size: 14px; margin-top: 2px; }
+.ov-crit { display: inline-block; margin: 8px 0 2px; padding: 6px 12px; border: 1px solid #f6c3ca; border-radius: 999px; background: var(--bad-bg, #fde7ea); color: #a3172a; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ov-crit:hover { border-color: #a3172a; }
+.add-photo-menu button:disabled { opacity: 0.45; cursor: default; }
+.ov-col .overview { flex: 1; justify-content: center; }
+.ov-actions a.btn { text-decoration: none; }
+.ov-col .overview .ov-text { flex: 0 0 auto; }
+.ov-col .overview .ov-actions { margin-top: 4px; }

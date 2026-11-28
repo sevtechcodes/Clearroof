@@ -42,26 +42,6 @@ export function buildFollowUp(v: Visit): FollowUpList {
 
 const total = (l: FollowUpList) => l.photos.length + l.questions.length + l.confirm.length;
 
-/** Compact card under the overview: the "notification" that the record is incomplete. */
-export function FollowUpCard({ list, onOpen }: { list: FollowUpList; pct?: number; onOpen: () => void }) {
-  const n = total(list);
-  if (!n) return null;
-  const parts = [
-    list.photos.length && `${list.photos.length} photo${list.photos.length > 1 ? "s" : ""} to take`,
-    list.questions.length && `${list.questions.length} question${list.questions.length > 1 ? "s" : ""} for the homeowner`,
-    list.confirm.length && `${list.confirm.length} answer${list.confirm.length > 1 ? "s" : ""} to confirm`,
-  ].filter(Boolean);
-  return (
-    <div className="fu-card" role="status">
-      <span className="fu-icon">📋</span>
-      <div className="fu-main">
-        <b>{n} item{n > 1 ? "s" : ""} to go to complete the record</b>
-        <div className="fu-sub">{parts.join(" · ")}</div>
-      </div>
-      <button className="btn primary sm" onClick={onOpen}>Complete the record</button>
-    </div>
-  );
-}
 
 type Who = "homeowner" | "consultant";
 
@@ -145,7 +125,8 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
 
   return (
     <div className="lb" onClick={onClose}>
-      <div className="fu-box" role="dialog" aria-label="Complete the record" onClick={(e) => e.stopPropagation()} style={{ position: "relative" }}>
+      <div className="fu-box" role="dialog" aria-label="Fill the gaps" onClick={(e) => e.stopPropagation()} style={{ position: "relative" }}>
+        <button className="fu-close" onClick={onClose} aria-label="Close" title="Close">✕</button>
         {voice && (
           <VoiceInterview
             visitId={v.id}
@@ -157,8 +138,7 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
         )}
         <div className="fu-list">
           <div className="row between">
-            <h3>To complete this record</h3>
-            <button className="link" onClick={onClose} aria-label="Close">✕</button>
+            <h3>Fill the gaps</h3>
           </div>
           {group("📷", "Photos to take", "Missing or unusable photos", list.photos)}
           {list.photos.length > 0 && (

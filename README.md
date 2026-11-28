@@ -70,7 +70,7 @@ These surface later, as a **second visit** or a surprise on **installation day**
 - **Evidence everywhere.** Every answer links to its source. A photo opens with what the AI saw (and an F13 vector drawing of it). A quote jumps to the conversation, where the exact words are highlighted.
 - **Conflicts side by side.** "📷 Photos show" next to "💬 Homeowner said". One click on the right option resolves it.
 - **Human in the loop.** Answer options are clickable chips. A correction is applied **instantly** (no AI call) and never changes other answers. Changed items flash, and a message summarises what changed.
-- **Ask the homeowner.** Every unanswered question comes with the question to ask, ready to copy. The **"Complete the record"** list collects the photos to take, questions to ask and answers to confirm, with a ready-made email to the homeowner.
+- **Ask the homeowner.** Every unanswered question comes with the question to ask, ready to copy. The **"Fill the gaps"** list collects the photos to take, questions to ask and answers to confirm, with a ready-made email to the homeowner.
 - **Ask by voice.** ClearRoof reads the open questions aloud one by one (Gradium text-to-speech), the homeowner answers, and the answer is transcribed (Gradium speech-to-text). The answers are added to the conversation and the checklist updates, quoting the spoken words as evidence.
 - **Ready to sign.** Each section shows Reonic's completion rule ("3/4 required answered" or "✓ Ready for your signature"). The AI never signs.
 - **Why this matters.** Critical findings come with the rule behind them and sources (via Tavily), e.g. *"PV mounting on asbestos cement roofs is not permitted under TRGS 519."*
@@ -98,7 +98,7 @@ The five-minute demo Reonic asked for, step by step:
    - the **hot water conflict**: the homeowner says "a small heater under the sink", the photo shows a tank
    - the **missing house connection box photo**, and a **blurry photo with a finger** in it
 
-   Click a zone of the house to open its panel, click the right answer, and the checklist updates instantly. Record a **voice note**; Gradium transcribes it and the checklist updates again. Open **"Complete the record"** and press **🎙 Ask by voice**: ClearRoof asks each open question aloud and fills in the answers. Sections switch to **"Ready for your signature"** once their required questions are answered, and **📄 Planner report** gives the planner one printable document.
+   Click a zone of the house to open its panel, click the right answer, and the checklist updates instantly. Record a **voice note**; Gradium transcribes it and the checklist updates again. Open **"Fill the gaps"** and press **🎙 Ask by voice**: ClearRoof asks each open question aloud and fills in the answers. Sections switch to **"Ready for your signature"** once their required questions are answered, and **📄 Planner report** gives the planner one printable document.
 4. **How we know it works.** `npm run eval` scores Reonic's 3 real transcripts (48/48) and our own photo visits, including a control house where ClearRoof must not invent problems. See [Testing](#testing).
 
 ## How it works
@@ -412,7 +412,7 @@ web/src/
   House3D.tsx           3D house (Three.js) with zones and installations
   HouseMap.tsx          The same house as a 2D front view; zone mapping
   houseFacts.ts         What both house views draw from (asbestos, old meter, tank, …)
-  FollowUp.tsx          "Complete the record": what to ask, photograph or confirm, and the homeowner email
+  FollowUp.tsx          "Fill the gaps": what to ask, photograph or confirm, and the homeowner email
   VoiceInterview.tsx    Voice interview: asks the open questions aloud, records and transcribes answers
   sectionNames.ts       Short section names; houseRoutes.ts, RouteLegend.tsx: install routes on the house
   Drawing.tsx           F13 drawing viewer (photo / compare / drawing)

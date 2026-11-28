@@ -35,3 +35,7 @@
   .fu-list { overflow: visible; }
   .fu-card { flex-wrap: wrap; }
 }
+.fu-close { position: absolute; top: 10px; right: 12px; z-index: 6; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2, #475467); font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.fu-close:hover { background: var(--gray-bg, #f2f4f8); color: var(--ink, #1d2433); }
+.fu-mail { padding-top: 52px; }
+@media (max-width: 800px) { .fu-mail { padding-top: 18px; } .fu-list { padding-top: 52px; } }
