@@ -117,8 +117,8 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
 
         <div className="auth-stats">
           <div>
-            <b>~40 s</b>
-            <span>photos to checklist</span>
+            <b>1–3 min</b>
+            <span>from visit to filled checklist</span>
           </div>
           <div>
             <b>48 / 48</b>

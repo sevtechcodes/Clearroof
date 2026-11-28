@@ -30,20 +30,25 @@ function score(expected: any, r: VisitResult): Check[] {
   const checks: Check[] = [];
   for (const [id, exp] of Object.entries<any>(expected.items ?? {})) {
     const got = r.items[id];
+    // An answer only counts when it is right AND the UI shows it as answered: a correct value that is
+    // still marked "check" or "conflict" is not a finished answer (unless the case explicitly allows that status).
+    const okStatuses: string[] = exp.status !== undefined ? (Array.isArray(exp.status) ? exp.status : [exp.status]) : ["filled"];
+    const settled = !!got && okStatuses.includes(got.status);
+    const shown = (x: unknown) => `${JSON.stringify(x)}${got && !settled ? ` [${got.status}]` : ""}`;
     if (exp.value !== undefined)
-      checks.push({ name: `${exp._q ?? id} value`, pass: !!got && norm(got.value) === norm(exp.value), got: JSON.stringify(got?.value), want: JSON.stringify(exp.value) });
+      checks.push({ name: `${exp._q ?? id} value`, pass: settled && norm(got.value) === norm(exp.value), got: shown(got?.value), want: JSON.stringify(exp.value) });
     if (exp.oneOf)
       checks.push({
         name: `${exp._q ?? id} value`,
-        pass: !!got && exp.oneOf.some((v: unknown) => norm(v) === norm(got.value)),
-        got: JSON.stringify(got?.value),
+        pass: settled && exp.oneOf.some((v: unknown) => norm(v) === norm(got.value)),
+        got: shown(got?.value),
         want: `one of ${JSON.stringify(exp.oneOf)}`,
       });
     if (exp.includes)
       checks.push({
         name: `${exp._q ?? id} contains`,
-        pass: !!got && exp.includes.every((k: string) => squash(got.value).includes(squash(k))),
-        got: JSON.stringify(got?.value)?.slice(0, 80),
+        pass: settled && exp.includes.every((k: string) => squash(got.value).includes(squash(k))),
+        got: shown(got?.value)?.slice(0, 90),
         want: JSON.stringify(exp.includes),
       });
     if (exp.status !== undefined) {
@@ -71,7 +76,11 @@ function score(expected: any, r: VisitResult): Check[] {
 const dirs: string[] = [];
 for (const root of CASE_ROOTS) {
   const names = await fs.readdir(root).catch(() => [] as string[]);
-  for (const n of names) if (n.includes(filter)) dirs.push(path.join(root, n));
+  for (const n of names) {
+    if (!n.includes(filter)) continue;
+    const stat = await fs.stat(path.join(root, n)).catch(() => null);
+    if (stat?.isDirectory()) dirs.push(path.join(root, n));
+  }
 }
 let total = 0, passed = 0;
 console.log(`model: ${model()}\n`);
@@ -84,7 +93,7 @@ for (const dir of dirs) {
   const checklist = normalizeChecklist(JSON.parse(await fs.readFile(path.join(dir, "checklist.json"), "utf8")), d);
   const transcript = tFile ? normalizeTranscript(await fs.readFile(path.join(dir, tFile), "utf8")) : [];
   const imgs = (await fs.readdir(path.join(dir, "images")).catch(() => [])).filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
-  const photos: Photo[] = imgs.map((f) => ({ file: f, path: path.join(dir, "images", f), mimeType: f.endsWith(".png") ? "image/png" : "image/jpeg" }));
+  const photos: Photo[] = imgs.map((f) => ({ file: f, path: path.join(dir, "images", f), mimeType: /\.png$/i.test(f) ? "image/png" : /\.webp$/i.test(f) ? "image/webp" : "image/jpeg" }));
   const expected = JSON.parse(await fs.readFile(path.join(dir, "expected.json"), "utf8"));
 
   const t0 = Date.now();

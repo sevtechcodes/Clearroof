@@ -2,15 +2,52 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, Evidence, Flag, Item, ItemResult, Status, Triage, Visit } from "./api";
 import HouseMap, { Zone, ZONES, zoneOfItem } from "./HouseMap";
 import House3D from "./House3D";
+import { SafeView, webglAvailable } from "./SafeView";
 import { DrawingLabels, DrawingView, useDrawing, WipeView } from "./Drawing";
 import VoiceNote from "./VoiceNote";
+import "./VisitFixes.css";
+import { shrinkAll } from "./resize";
 
 const STATUS_LABEL: Record<Status, string> = {
-  filled: "Filled",
+  filled: "Answered",
   missing: "Missing",
   conflict: "Conflict",
-  needs_human: "Check",
+  needs_human: "To check",
   skipped: "Signature",
+};
+const STATUS_HELP: Record<string, string> = {
+  all: "Every question in this checklist",
+  attention: "Conflicts, answers to check and missing answers",
+  filled: "Answered with evidence from a photo or the conversation",
+  conflict: "Photo and conversation disagree: pick the right answer",
+  needs_human: "The AI is unsure or has no evidence: please confirm",
+  missing: "Nothing in the photos or conversation: ask the homeowner",
+};
+
+/** Server fields this view uses beyond the shared api types. */
+type R = ItemResult & { ask?: string; hidden?: boolean };
+const runsOf = (v: Visit | null) => (v as (Visit & { runs?: number }) | null)?.runs ?? 0;
+
+/** "Photo 3 · meter cabinet" instead of "Gemini_Generated_Image_1l7ird….jpeg". */
+export function photoName(v: Visit, file: string): string {
+  const i = v.photos.findIndex((p) => p.file === file);
+  const cat = v.triage[file]?.category;
+  return `Photo ${i + 1}${cat && cat !== "error" && cat !== "other" ? ` · ${cat.replace(/_/g, " ")}` : ""}`;
+}
+/** Replace photo file names in AI text with readable names. */
+export function humanize(v: Visit, text: string): string {
+  let out = text;
+  for (const p of v.photos) out = out.split(p.file).join(photoName(v, p.file));
+  out = out.replace(/\b(the )?(photos?|image|picture) (?=Photo \d)/gi, "");
+  return out.replace(/\(segment #?(\d+)\)/gi, "(line $1)").replace(/\bsegment #?(\d+)/gi, "line $1");
+}
+const safeHost = (u: string) => {
+  try {
+    const url = new URL(u);
+    return /^https?:$/.test(url.protocol) ? url.hostname : null;
+  } catch {
+    return null;
+  }
 };
 const ATTENTION: Status[] = ["conflict", "needs_human", "missing"];
 
@@ -35,10 +72,17 @@ export default function VisitView({ id }: { id: string }) {
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<string | null>(null);
   const [zone, setZone] = useState<Zone | null>(null);
-  const [view3d, setView3d] = useState(true);
+  // 3D only where the browser supports WebGL; any 3D failure falls back to the 2D house.
+  const [has3d, setHas3d] = useState(() => webglAvailable());
+  const [view3d, setView3d] = useState(has3d);
+  const [allCritical, setAllCritical] = useState(false);
   const prev = useRef<Visit["result"] | null>(null);
 
-  const load = () => api.visit(id).then(setV, (e) => setErr(e.message));
+  const load = () =>
+    api.visit(id).then(
+      (x) => (setV(x), setErr("")),
+      (e) => setErr(e.message),
+    );
   useEffect(() => {
     prev.current = null;
     load();
@@ -54,11 +98,9 @@ export default function VisitView({ id }: { id: string }) {
   // When a run finishes, diff against the previous result: flash changed items, toast a summary.
   useEffect(() => {
     if (!v || v.status === "running") return;
-    if (pending && v.status === "error") setPending(null);
-    else if (pending) {
-      // wait until the server has actually started+finished our change
-      const lastDone = v.log.filter((l) => l.step === "done").at(-1)?.at ?? "";
-      if (lastDone < pending) return;
+    if (pending !== null) {
+      // Wait until the server has finished a run that started after our action (run counter, no clocks).
+      if (runsOf(v) <= Number(pending)) return;
       setPending(null);
     }
     const before = prev.current;
@@ -86,7 +128,8 @@ export default function VisitView({ id }: { id: string }) {
   };
 
   const act = async (p: Promise<unknown>) => {
-    setPending(new Date().toISOString());
+    setPending(String(runsOf(v)));
+    setErr("");
     try {
       await p;
     } catch (e) {
@@ -116,6 +159,13 @@ export default function VisitView({ id }: { id: string }) {
   const readiness = counted.length ? Math.round(((counts.filled ?? 0) / counted.length) * 100) : 0;
   const high = v.result?.flags.filter((f) => f.level === "high") ?? [];
   const firstRun = !v.result;
+  const ready = openCount === 0 && high.length === 0 && v.status !== "error";
+  const title = ready
+    ? "Ready for the planner"
+    : openCount === 0
+      ? `All answered · ${high.length} critical finding${high.length > 1 ? "s" : ""} to pass on`
+      : `${openCount} question${openCount > 1 ? "s" : ""} need${openCount === 1 ? "s" : ""} your review`;
+  const segVisible = (g: { items: Item[] }) => g.items.some((it) => results[it.id] && visibleItem(it));
 
   const showEvidence = (e: Evidence) => {
     if (e.type === "transcript") {
@@ -133,49 +183,79 @@ export default function VisitView({ id }: { id: string }) {
     return r.status === filter;
   };
 
+  /** Export for the planner: answers in Reonic's ids (item + selected part ids), plus evidence and flags. */
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ checklist: v.checklist.name, ...v.result }, null, 2)], { type: "application/json" });
+    const answers = v.checklist.items
+      .filter((it) => results[it.id] && !["Title", "Description"].includes(it.type))
+      .map((it) => {
+        const r = results[it.id] as R;
+        const opts = (it as Item & { optionIds?: string[] }).optionIds;
+        const picked = Array.isArray(r.value) ? (r.value as string[]) : r.value != null ? [String(r.value)] : [];
+        const [itemId, partId] = it.id.split("__");
+        return {
+          itemId,
+          ...(partId ? { partId } : {}),
+          type: it.type,
+          question: it.label,
+          status: r.status,
+          confirmedBy: r.source === "human" ? "user" : "ai",
+          ...(it.type === "Radio" || it.type === "Checkbox"
+            ? { selectedPartIds: opts ? picked.map((t) => opts[it.options.indexOf(t)]).filter(Boolean) : [], selected: picked }
+            : it.type === "Image"
+              ? { attachments: picked }
+              : { text: r.value ?? null }),
+          evidence: r.evidence.map((e) => (e.type === "photo" ? { ...e, name: photoName(v, e.file) } : e)),
+          ...(r.note ? { note: humanize(v, r.note) } : {}),
+          ...(r.ask ? { askHomeowner: r.ask } : {}),
+        };
+      });
+    const doc = { format: "clearroof/reonic-checklist-answers@1", checklist: v.checklist.name, visitId: v.id, exportedAt: new Date().toISOString(), answers, flags: v.result?.flags ?? [] };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `checklist-${v.id}.json`;
+    a.href = url;
+    a.download = `clearroof-${v.id}.json`;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
     <main className="visit">
       {firstRun ? (
-        <RunProgress v={v} onPhoto={setLightbox} />
+        <RunProgress v={v} onPhoto={setLightbox} onRerun={() => act(api.rerun(id))} />
       ) : (
         <>
           <div className="hero-row">
           <div className={"house-card" + (view3d ? " is3d" : "")}>
-            {view3d ? (
-              <House3D visit={v} active={zone} onZone={setZone} onPhoto={setLightbox} onSetItem={(itemId, value) => act(api.setItem(id, itemId, { value }))} />
+            {view3d && has3d ? (
+              <SafeView
+                fallback={<HouseMap visit={v} active={zone} onZone={setZone} onPhoto={setLightbox} />}
+                onError={() => (setHas3d(false), setView3d(false))}
+              >
+                <House3D visit={v} active={zone} onZone={setZone} onPhoto={setLightbox} onSetItem={(itemId, value) => act(api.setItem(id, itemId, { value }))} />
+              </SafeView>
             ) : (
               <>
                 <HouseMap visit={v} active={zone} onZone={setZone} onPhoto={setLightbox} />
                 <div className="house-hint">{zone ? <>Showing <b>{ZONES[zone].label}</b> · <button className="link light" onClick={() => setZone(null)}>show all</button></> : "Tap a zone to focus the checklist"}</div>
               </>
             )}
-            <div className="view-switch">
+            {has3d && <div className="view-switch">
               <button className={view3d ? "on" : ""} onClick={() => setView3d(true)}>3D</button>
               <button className={!view3d ? "on" : ""} onClick={() => setView3d(false)}>2D</button>
-            </div>
+            </div>}
           </div>
           <div className="ov-col">
           <div className="overview">
             <Ring pct={readiness} />
             <div className="ov-text">
-              <div className="ov-title">
-                {openCount === 0 ? "Ready for the planner" : `${openCount} item${openCount > 1 ? "s" : ""} need${openCount === 1 ? "s" : ""} your review`}
-              </div>
+              <div className="ov-title">{title}</div>
               <div className="muted sm">
-                {v.checklist.name} · {v.photos.length} photos · {v.transcript.length} conversation segments
+                {readiness}% answered · {v.photos.length} photo{v.photos.length === 1 ? "" : "s"} · {v.transcript.length ? `conversation (${v.transcript.length} lines)` : "no conversation"}
               </div>
               <div className="chips">
                 {(["all", "attention", "filled", "conflict", "needs_human", "missing"] as Filter[]).map((s) => (
-                  <button key={s} className={`chip ${s} ${filter === s ? "on" : ""}`} onClick={() => setFilter(s)}>
-                    {s === "all" ? "All" : s === "attention" ? "⚑ Needs attention" : STATUS_LABEL[s as Status]}{" "}
+                  <button key={s} className={`chip ${s} ${filter === s ? "on" : ""}`} onClick={() => setFilter(s)} title={STATUS_HELP[s]}>
+                    {s === "all" ? "All" : s === "attention" ? "⚑ Needs your attention" : STATUS_LABEL[s as Status]}{" "}
                     <b>{s === "all" ? counted.length : s === "attention" ? openCount : counts[s] ?? 0}</b>
                   </button>
                 ))}
@@ -191,27 +271,36 @@ export default function VisitView({ id }: { id: string }) {
                   multiple
                   disabled={running}
                   onChange={(e) => {
-                    const fd = new FormData();
-                    Array.from(e.target.files ?? []).forEach((f) => fd.append("photos", f));
-                    act(api.addPhotos(id, fd));
+                    const list = Array.from(e.target.files ?? []);
                     e.target.value = "";
+                    act(
+                      shrinkAll(list).then((small) => {
+                        const fd = new FormData();
+                        small.forEach((f) => fd.append("photos", f));
+                        return api.addPhotos(id, fd);
+                      }),
+                    );
                   }}
                 />
               </label>
               <VoiceNote
                 disabled={running}
                 onDone={async (wav) => {
+                  // Lock the page before the upload: transcription can take a while.
+                  setPending(String(runsOf(v)));
                   try {
                     const r = await api.voice(id, wav);
                     showToast(`Heard: “${r.text.length > 80 ? r.text.slice(0, 80) + "…" : r.text}”`);
-                    setPending(new Date().toISOString());
                   } catch (e) {
                     setErr((e as Error).message);
+                    setPending(null);
                   }
                 }}
               />
               <button className="btn ghost" disabled={running} onClick={() => act(api.rerun(id))}>↻ Re-run</button>
-              <button className="btn primary" onClick={exportJson}>Export for planner</button>
+              <button className="btn primary" disabled={running || v.status === "error"} onClick={exportJson} title="Answers with Reonic's item and option ids, evidence and flags (JSON)">
+                Export for planner
+              </button>
             </div>
           </div>
 
@@ -221,10 +310,16 @@ export default function VisitView({ id }: { id: string }) {
               <div>
                 <b>{high.length} critical finding{high.length > 1 ? "s" : ""} for the planner</b>
                 <ul>
-                  {high.slice(0, 4).map((f, i) => (
-                    <li key={i}>{f.text.length > 140 ? f.text.slice(0, 140) + "…" : f.text}</li>
-                  ))}
+                  {(allCritical ? high : high.slice(0, 3)).map((f, i) => {
+                    const t = humanize(v, f.text);
+                    return <li key={i}>{allCritical || t.length <= 160 ? t : t.slice(0, 160) + "…"}</li>;
+                  })}
                 </ul>
+                {high.length > 3 || high.some((f) => humanize(v, f.text).length > 160) ? (
+                  <button className="link crit-more" onClick={() => setAllCritical((x) => !x)}>
+                    {allCritical ? "Show less" : `Show all ${high.length}`}
+                  </button>
+                ) : null}
               </div>
             </div>
           )}
@@ -234,15 +329,26 @@ export default function VisitView({ id }: { id: string }) {
       )}
 
       {running && !firstRun && <div className="updating"><span className="spinner" /> Updating checklist…</div>}
-      {v.status === "error" && <div className="alert">Pipeline error: {v.error}</div>}
+      {v.status === "error" && !firstRun && (
+        <div className="alert">
+          The last update failed: {v.error}{" "}
+          <button className="link" onClick={() => act(api.rerun(id))}>Try again</button>
+        </div>
+      )}
       {err && <div className="alert">{err}</div>}
 
       {!firstRun && (
         <div className="visit-grid">
-          <nav className="outline">
+          <nav className="outline" aria-label="Checklist sections">
+            <div className="ol-legend">
+              <span><i className="dot filled" /> answered</span>
+              <span><i className="dot conflict" /> conflict</span>
+              <span><i className="dot needs_human" /> to check</span>
+              <span><i className="dot missing" /> missing</span>
+            </div>
             {groups.map((g, gi) => {
-              const rs = g.items.map((it) => results[it.id]).filter(Boolean) as ItemResult[];
-              if (!rs.length) return null;
+              const rs = g.items.map((it) => results[it.id]).filter((r): r is R => !!r && !(r as R).hidden && r.status !== "skipped");
+              if (!rs.length || !segVisible(g)) return null;
               const showBlock = gi === 0 || groups[gi - 1].block !== g.block;
               return (
                 <div key={g.key}>
@@ -292,7 +398,7 @@ export default function VisitView({ id }: { id: string }) {
 
           <aside className="side">
             <div className="tabs">
-              <button className={tab === "flags" ? "on" : ""} onClick={() => setTab("flags")}>Flags <b>{v.result?.flags.length ?? 0}</b></button>
+              <button className={tab === "flags" ? "on" : ""} onClick={() => setTab("flags")} title="Everything the planner should know">Findings <b>{v.result?.flags.length ?? 0}</b></button>
               <button className={tab === "photos" ? "on" : ""} onClick={() => setTab("photos")}>Photos <b>{v.photos.length}</b></button>
               <button className={tab === "transcript" ? "on" : ""} onClick={() => setTab("transcript")}>Conversation</button>
             </div>
@@ -311,18 +417,38 @@ export default function VisitView({ id }: { id: string }) {
 
 /* ---------------- first-run progress ---------------- */
 
-function RunProgress({ v, onPhoto }: { v: Visit; onPhoto: (f: string) => void }) {
+function RunProgress({ v, onPhoto, onRerun }: { v: Visit; onPhoto: (f: string) => void; onRerun: () => void }) {
   const triaged = Object.keys(v.triage).length;
   const has = (s: string) => v.log.some((l) => l.step.startsWith(s));
+  const started = v.log.find((l) => l.step === "start")?.at;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const secs = started ? Math.max(0, Math.round((now - Date.parse(started)) / 1000)) : 0;
   const steps = [
-    { n: 1, title: "Reading photos", sub: `${triaged}/${v.photos.length} analysed`, done: v.photos.length === 0 || triaged >= v.photos.length, active: triaged < v.photos.length },
-    { n: 2, title: "Understanding the conversation", sub: v.transcript.length ? `${v.transcript.length} segments` : "no conversation", done: has("2"), active: !has("2") },
-    { n: 3, title: "Cross-checking sources", sub: "photo vs. homeowner", done: has("4"), active: has("3") && !has("4") },
-    { n: 4, title: "Validating evidence", sub: "quotes, options, rules", done: has("done"), active: has("4") && !has("done") },
+    { n: 1, title: "Reading photos", sub: v.photos.length ? `${Math.min(triaged, v.photos.length)}/${v.photos.length} analysed` : "no photos", done: v.photos.length === 0 || triaged >= v.photos.length, active: triaged < v.photos.length },
+    { n: 2, title: "Understanding the conversation", sub: v.transcript.length ? `${v.transcript.length} lines` : "no conversation", done: has("2"), active: !has("2") },
+    { n: 3, title: "Cross-checking", sub: "photos vs. homeowner", done: has("4"), active: has("3") && !has("4") },
+    { n: 4, title: "Validating", sub: "quotes, options, rules", done: has("5") || has("done"), active: has("4") && !has("5") && !has("done") },
+    { n: 5, title: "Why it matters", sub: "rules behind critical findings", done: has("done"), active: (has("5") || has("4")) && !has("done") },
   ];
+  const stuck = v.status === "idle" || v.status === "error";
+  if (stuck)
+    return (
+      <div className="run">
+        <h1>{v.status === "error" ? "This visit could not be finished" : "This visit was interrupted"}</h1>
+        <p className="muted">{v.status === "error" ? v.error : "The server restarted while the checklist was being filled."}</p>
+        <button className="btn primary" onClick={onRerun}>↻ Fill the checklist again</button>
+      </div>
+    );
   return (
     <div className="run">
-      <h1>{v.status === "error" ? "Something went wrong" : "Filling the checklist…"}</h1>
+      <h1>Filling the checklist…</h1>
+      <p className="muted run-eta">
+        {secs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} · ` : ""}Usually 1–3 minutes, depending on the number of photos and the length of the conversation.
+      </p>
       <div className="stepper">
         {steps.map((s) => (
           <div key={s.n} className={"st" + (s.done ? " done" : s.active ? " active" : "")}>
@@ -335,28 +461,6 @@ function RunProgress({ v, onPhoto }: { v: Visit; onPhoto: (f: string) => void })
         ))}
       </div>
       <div className="run-house"><HouseMap visit={v} live onPhoto={onPhoto} /></div>
-      <div className="sort-grid">
-        {v.photos.map((p) => {
-          const t = v.triage[p.file];
-          return (
-            <button key={p.file} className={"sort-card" + (t ? " in" : "") + (t && !t.quality.usable ? " bad" : "")} onClick={() => onPhoto(p.file)}>
-              <img src={api.photoUrl(v.id, p.file)} />
-              <div className="sort-label">
-                {t ? (
-                  <>
-                    <span className="tag">{t.category.replace(/_/g, " ")}</span>
-                    {!t.quality.usable && <span className="tag warn">retake</span>}
-                    {t.risks.length > 0 && <span className="tag risk">⚠ {t.risks.length}</span>}
-                  </>
-                ) : (
-                  <span className="scan">scanning…</span>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-      <div className="log-tail">{v.log.slice(-3).map((l, i) => <div key={i}><b>{l.step}</b> {l.msg}</div>)}</div>
     </div>
   );
 }
@@ -364,7 +468,7 @@ function RunProgress({ v, onPhoto }: { v: Visit; onPhoto: (f: string) => void })
 function Ring({ pct }: { pct: number }) {
   const r = 26, c = 2 * Math.PI * r;
   return (
-    <div className="ring" title="Share of checklist items filled with evidence">
+    <div className="ring" title="Share of questions answered with evidence" aria-label={`${pct}% answered`}>
       <svg width="64" height="64" viewBox="0 0 64 64">
         <circle cx="32" cy="32" r={r} className="ring-bg" />
         <circle cx="32" cy="32" r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} />
@@ -400,7 +504,16 @@ function ItemRow(props: {
   const quotes = (r?.evidence ?? []).filter((e) => e.type === "transcript") as Extract<Evidence, { type: "transcript" }>[];
   const arr = Array.isArray(r?.value) ? (r!.value as string[]) : [];
 
-  const chooseRadio = (o: string) => !disabled && o !== r?.value && props.onSave(o);
+  const rr = r as R | undefined;
+  // Clicking the AI's own answer confirms it (unless a human already confirmed it).
+  const chooseRadio = (o: string) => !disabled && (o !== r?.value || !human) && props.onSave(o);
+  if (rr?.hidden)
+    return (
+      <div className="item hidden-item">
+        <div className="item-label">{item.label}</div>
+        <div className="muted sm">Not needed for this house (hidden by a rule in the checklist).</div>
+      </div>
+    );
   const toggleBox = (o: string) => !disabled && props.onSave(arr.includes(o) ? arr.filter((x) => x !== o) : [...arr, o]);
 
   return (
@@ -409,9 +522,13 @@ function ItemRow(props: {
         <div className="item-label">{item.label}</div>
         <div className="row">
           {typeof r?.confidence === "number" && !human && item.type !== "Image" && status !== "missing" && (
-            <span className="conf" title="Model confidence"><i style={{ width: `${Math.round(r.confidence * 100)}%` }} />{Math.round(r.confidence * 100)}%</span>
+            <span className="conf" title="How sure the AI is about this answer"><i style={{ width: `${Math.round(r.confidence * 100)}%` }} />{Math.round(r.confidence * 100)}%</span>
           )}
-          {status && <span className={`chip ${human ? "human" : status}`}>{human ? "✓ Confirmed" : STATUS_LABEL[status]}</span>}
+          {status && (
+            <span className={`chip ${human ? "human" : status}`} title={human ? "Confirmed by you" : STATUS_HELP[status]}>
+              {human ? "✓ Confirmed" : STATUS_LABEL[status]}
+            </span>
+          )}
         </div>
       </div>
 
@@ -454,8 +571,8 @@ function ItemRow(props: {
           {arr.map((f) => {
             const t = visit.triage[f];
             return (
-              <button key={f} className={"slot-img" + (t && !t.quality.usable ? " bad" : "")} onClick={() => props.onEvidence({ type: "photo", file: f })} title={f}>
-                <img src={api.photoUrl(visit.id, f)} />
+              <button key={f} className={"slot-img" + (t && !t.quality.usable ? " bad" : "")} onClick={() => props.onEvidence({ type: "photo", file: f })} title={photoName(visit, f)}>
+                <img src={api.photoUrl(visit.id, f)} alt={photoName(visit, f)} />
                 {t && !t.quality.usable && <span className="badge">retake</span>}
               </button>
             );
@@ -468,15 +585,16 @@ function ItemRow(props: {
           {visit.photos.map((p) => (
             <button
               key={p.file}
+              disabled={disabled}
               className={"pick" + (arr.includes(p.file) ? " sel" : "")}
               onClick={() => props.onSave(arr.includes(p.file) ? arr.filter((x) => x !== p.file) : [...arr, p.file])}
             >
-              <img src={api.photoUrl(visit.id, p.file)} />
+              <img src={api.photoUrl(visit.id, p.file)} alt={photoName(visit, p.file)} />
             </button>
           ))}
         </div>
       )}
-      {item.type === "Signature" && <div className="sigbox">Signed by the homeowner on site</div>}
+      {item.type === "Signature" && <div className="sigbox">{r?.note ?? "Signed on site"}</div>}
 
       {/* Conflict: the two sides next to each other */}
       {status === "conflict" && !human && (photos.length > 0 || quotes.length > 0) && (
@@ -485,8 +603,8 @@ function ItemRow(props: {
             <div className="vs-h">📷 Photos show</div>
             {photos.length ? photos.map((e, i) => (
               <button key={i} className="vs-ev" onClick={() => props.onEvidence(e)}>
-                <img src={api.photoUrl(visit.id, e.file)} />
-                <span>{e.detail ?? e.file}</span>
+                <img src={api.photoUrl(visit.id, e.file)} alt={photoName(visit, e.file)} />
+                <span>{e.detail ? humanize(visit, e.detail) : photoName(visit, e.file)}</span>
               </button>
             )) : <span className="muted sm">No photo evidence</span>}
           </div>
@@ -495,14 +613,34 @@ function ItemRow(props: {
             <div className="vs-h">💬 Homeowner said</div>
             {quotes.length ? quotes.map((e, i) => (
               <button key={i} className="vs-ev quote" onClick={() => props.onEvidence(e)}>
-                <span className="seg">#{e.segment}</span> “{e.quote}”
+                <span className="seg">line {e.segment}</span> “{e.quote}”
               </button>
             )) : <span className="muted sm">Nothing said</span>}
           </div>
         </div>
       )}
 
-      {r?.note && !(human) && <div className={`note ${status}`}>{status === "missing" ? "⚑ " : status === "needs_human" ? "? " : status === "conflict" ? "⇄ " : ""}{r.note}</div>}
+      {r?.note && !human && item.type !== "Signature" && (
+        <div className={`note ${status}`}>
+          {status === "missing" ? "⚑ " : status === "needs_human" ? "? " : status === "conflict" ? "⇄ " : ""}
+          {humanize(visit, r.note)}
+        </div>
+      )}
+      {rr?.ask && status === "missing" && !human && (
+        <div className="ask">
+          <span>
+            <b>Ask the homeowner:</b> “{rr.ask}”
+          </span>
+          <button className="link" onClick={() => navigator.clipboard?.writeText(rr.ask!)} title="Copy the question">
+            Copy
+          </button>
+        </div>
+      )}
+      {status === "needs_human" && !human && r?.value != null && item.type !== "Radio" && (
+        <button className="link confirm" disabled={disabled} onClick={() => props.onSave(r.value)}>
+          ✓ The AI's answer is right
+        </button>
+      )}
 
       {/* Evidence chips (non-conflict) */}
       {status !== "conflict" && item.type !== "Image" && !!r?.evidence?.length && (
@@ -510,11 +648,11 @@ function ItemRow(props: {
           {r.evidence.map((e, i) =>
             e.type === "photo" ? (
               <button key={i} className="ev photo" onClick={() => props.onEvidence(e)} title={e.detail}>
-                <img src={api.photoUrl(visit.id, e.file)} /> {e.detail ? (e.detail.length > 60 ? e.detail.slice(0, 60) + "…" : e.detail) : e.file}
+                <img src={api.photoUrl(visit.id, e.file)} alt="" /> {e.detail ? (e.detail.length > 60 ? e.detail.slice(0, 60) + "…" : e.detail) : photoName(visit, e.file)}
               </button>
             ) : e.type === "transcript" ? (
               <button key={i} className="ev quote" onClick={() => props.onEvidence(e)}>
-                <span className="seg">#{e.segment}</span> “{e.quote}”
+                <span className="seg">line {e.segment}</span> “{e.quote}”
               </button>
             ) : (
               <span key={i} className="ev human">✓ Confirmed by you</span>
@@ -524,6 +662,11 @@ function ItemRow(props: {
         </div>
       )}
       {status === "conflict" && !human && <div className="hint">Pick the correct answer above to resolve.</div>}
+      {item.type === "Image" && human && (
+        <button className="link" disabled={disabled} onClick={props.onClear}>
+          ↺ Undo, let AI decide
+        </button>
+      )}
     </div>
   );
 }
@@ -543,15 +686,21 @@ function Flags({ flags, visit, onEvidence }: { flags: Flag[]; visit: Visit; onEv
             <span className={`lvl ${f.level}`}>{f.level}</span>
             <span className="kind">{f.kind}</span>
           </div>
-          <div className="ftext">{f.text}</div>
+          <div className="ftext">{humanize(visit, f.text)}</div>
           {f.itemId && label(f.itemId) && <div className="muted sm">→ {label(f.itemId)}</div>}
           {(f.why || f.sources?.length) && (
             <details className="why">
               <summary>🔎 Why this matters</summary>
               {f.why && <p>{f.why.length > 420 ? f.why.slice(0, 420) + "…" : f.why}</p>}
-              {f.sources?.map((s) => (
-                <a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.title || new URL(s.url).hostname}<span>{new URL(s.url).hostname}</span></a>
-              ))}
+              {f.sources?.map((s) => {
+                const host = safeHost(s.url);
+                return host ? (
+                  <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
+                    {s.title || host}
+                    <span>{host}</span>
+                  </a>
+                ) : null;
+              })}
             </details>
           )}
           {!!f.evidence?.length && (
@@ -559,10 +708,10 @@ function Flags({ flags, visit, onEvidence }: { flags: Flag[]; visit: Visit; onEv
               {f.evidence.map((e, j) =>
                 e.type === "photo" ? (
                   <button key={j} className="ev photo" onClick={() => onEvidence(e)}>
-                    <img src={api.photoUrl(visit.id, e.file)} /> {e.file}
+                    <img src={api.photoUrl(visit.id, e.file)} alt="" /> {photoName(visit, e.file)}
                   </button>
                 ) : e.type === "transcript" ? (
-                  <button key={j} className="ev quote" onClick={() => onEvidence(e)}>#{e.segment}</button>
+                  <button key={j} className="ev quote" onClick={() => onEvidence(e)}>line {e.segment}</button>
                 ) : null,
               )}
             </div>
@@ -581,9 +730,9 @@ function Photos({ v, onOpen }: { v: Visit; onOpen: (f: string) => void }) {
         const t = v.triage[p.file];
         return (
           <button key={p.file} className={"photo-card" + (t && !t.quality.usable ? " bad" : "")} onClick={() => onOpen(p.file)}>
-            <img src={api.photoUrl(v.id, p.file)} />
+            <img src={api.photoUrl(v.id, p.file)} alt={photoName(v, p.file)} />
             <div className="pc-body">
-              <div className="pc-title">{p.file}</div>
+              <div className="pc-title" title={p.file}>{photoName(v, p.file)}</div>
               {t ? (
                 <>
                   <div className="row wrap">
@@ -624,7 +773,7 @@ function Transcript({ v, focus }: { v: Visit; focus: Focus }) {
         return (
           <div key={s.index} className={"bubble-row" + (isConsultant(s.speaker) ? " left" : " right") + (f ? " focus" : "") + (/voice note/i.test(s.speaker) ? " voice-b" : "")}>
             <div className="bubble">
-              <div className="b-meta"><b>{s.speaker}</b> <span>#{s.index}{s.time ? ` · ${s.time}` : ""}</span></div>
+              <div className="b-meta"><b>{s.speaker}</b> <span>line {s.index}{s.time ? ` · ${s.time}` : ""}</span></div>
               <div>{f ? <Highlight text={s.text} quote={focus?.quote} /> : s.text}</div>
             </div>
           </div>
@@ -653,7 +802,7 @@ function Lightbox({ v, file, onClose, onNav }: { v: Visit; file: string; onClose
     <div className="lb" onClick={onClose}>
       <div className="lb-box" onClick={(e) => e.stopPropagation()}>
         <div className={"lb-img mode-" + mode + (blueprint ? " blueprint" : "")}>
-          {mode === "photo" && <img src={api.photoUrl(v.id, file)} />}
+          {mode === "photo" && <img src={api.photoUrl(v.id, file)} alt={photoName(v, file)} />}
           {mode === "compare" && <WipeView photoUrl={api.photoUrl(v.id, file)} d={d} highlight={hover} onRetry={retry} />}
           {mode === "drawing" && <div className="lb-drawing"><DrawingView d={d} highlight={hover} onRetry={retry} /></div>}
           <div className="lb-modes">
@@ -668,13 +817,13 @@ function Lightbox({ v, file, onClose, onNav }: { v: Visit; file: string; onClose
               </button>
             )}
           </div>
-          <button className="lb-nav l" onClick={() => go(-1)}>‹</button>
-          <button className="lb-nav r" onClick={() => go(1)}>›</button>
+          <button className="lb-nav l" onClick={() => go(-1)} aria-label="Previous photo">‹</button>
+          <button className="lb-nav r" onClick={() => go(1)} aria-label="Next photo">›</button>
         </div>
         <div className="lb-info">
           <div className="row between">
-            <b className="pc-title">{file}</b>
-            <button className="link" onClick={onClose}>✕</button>
+            <b className="pc-title" title={file}>{photoName(v, file)}</b>
+            <button className="link" onClick={onClose} aria-label="Close">✕</button>
           </div>
           {t ? (
             <>

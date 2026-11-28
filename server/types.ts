@@ -105,6 +105,10 @@ export interface ItemResult {
   evidence: Evidence[];
   note?: string;
   source?: "ai" | "human";
+  /** For unanswered items: the question to ask the homeowner. */
+  ask?: string;
+  /** Hidden by one of the checklist's show/hide conditions (not part of this house's checklist). */
+  hidden?: boolean;
 }
 
 export interface Flag {
@@ -140,6 +144,12 @@ export interface Visit {
   /** F13 labelled drawings of the photos, by photo file. The SVG itself lives in runs/<id>/drawings/. */
   drawings?: Record<string, Drawing>;
   result?: VisitResult;
+  /** Cross-check output (step 3), kept so a human correction only re-validates instead of asking the AI again. */
+  fused?: { items: Record<string, ItemResult>; flags: Flag[] };
+  /** Fingerprint of the inputs `fused` was computed from (photos, transcript, claims). */
+  fusedFrom?: string;
+  /** Completed pipeline runs; the UI waits for this to grow after an action (no clock comparison). */
+  runs?: number;
   status: "idle" | "running" | "done" | "error";
   log: { at: string; step: string; msg: string }[];
   error?: string;

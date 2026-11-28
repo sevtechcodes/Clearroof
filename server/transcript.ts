@@ -27,7 +27,8 @@ export function normalizeTranscript(input: string): TranscriptSegment[] {
   }
 
   const lines = trimmed.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const re = /^(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*)?([A-Za-zÄÖÜäöüß .'-]{2,40}):\s*(.+)$/;
+  // A speaker is a short name or role (max 3 words), e.g. "Consultant:", "Mrs. Fischer:", "Speaker 2:".
+  const re = /^(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*)?((?:[A-ZÄÖÜ][\wÄÖÜäöüß.'-]*|Speaker \d+)(?: [A-ZÄÖÜ][\wÄÖÜäöüß.'-]*){0,2}):\s*(.+)$/;
   const segs: TranscriptSegment[] = [];
   for (const line of lines) {
     const m = line.match(re);
@@ -50,21 +51,24 @@ export function transcriptText(segs: TranscriptSegment[]): string {
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9äöüß]+/g, " ").trim();
 
-/** Is this quote really in that segment (or close to it)? Used to reject invented evidence. */
+/**
+ * Is this quote really in that segment (or right next to it)? Used to reject invented evidence.
+ * Exact match (whole words) within ±2 segments; a slight paraphrase is accepted only within the same
+ * window, when it has at least 4 meaningful words and 80 % of them appear as whole words.
+ */
 export function quoteIsGrounded(segs: TranscriptSegment[], segment: number, quote: string): number | null {
   const q = norm(quote);
-  if (!q) return null;
-  const candidates = [segment, segment - 1, segment + 1];
-  for (const idx of candidates) {
-    const s = segs.find((x) => x.index === idx);
-    if (s && norm(s.text).includes(q)) return idx;
-  }
-  // Model sometimes paraphrases slightly: accept if most words appear in one segment.
+  if (!q || q.length < 4) return null; // "ok", "yes" prove nothing
+  const near = [segment, segment - 1, segment + 1, segment - 2, segment + 2]
+    .map((idx) => segs.find((x) => x.index === idx))
+    .filter((s): s is TranscriptSegment => !!s);
+  for (const s of near) if (` ${norm(s.text)} `.includes(` ${q} `)) return s.index;
   const words = q.split(" ").filter((w) => w.length > 2);
-  for (const s of segs) {
-    const t = norm(s.text);
-    const hit = words.filter((w) => t.includes(w)).length;
-    if (words.length >= 3 && hit / words.length >= 0.8) return s.index;
+  if (words.length < 4) return null;
+  for (const s of near) {
+    const have = new Set(norm(s.text).split(" "));
+    const hit = words.filter((w) => have.has(w)).length;
+    if (hit / words.length >= 0.8) return s.index;
   }
   return null;
 }

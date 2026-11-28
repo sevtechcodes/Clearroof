@@ -28,7 +28,8 @@ export function sanitizeSvg(svg: string): string {
     .replace(/<foreignObject[\s\S]*?<\/foreignObject\s*>/gi, "")
     .replace(/<\/?(script|foreignObject|iframe|object|embed|set|animate\w*)\b[^>]*>/gi, "")
     // "/" separates attributes like whitespace does (<svg/onload=…>)
-    .replace(/[\s/]on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, " ")
+    // Event handlers inside any tag, also right after a quote (<image href="#x"onerror=…>).
+    .replace(/<[^>]+>/g, (tag) => tag.replace(/(^|[\s"'/])on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "$1 "))
     .replace(/[\s/](?:xlink:)?href\s*=\s*("(?!#)[^"]*"|'(?!#)[^']*'|(?![#"'])[^\s>]+)/gi, " ");
 }
 
@@ -151,7 +152,9 @@ export function queueDrawing(v: Visit, file: string, force = false) {
   const drawings = (v.drawings ??= {});
   const id = `${v.id}/${file}`;
   if (queued.has(id)) return;
-  if (!force && drawings[file] && drawings[file].status !== "error") return;
+  // "pending" without a queued job is left over from a restart: draw it again instead of waiting forever.
+  const stale = drawings[file]?.status === "pending";
+  if (!force && drawings[file] && drawings[file].status !== "error" && !stale) return;
   queued.add(id);
   drawings[file] = { status: "pending" };
   queue.push(async () => {
@@ -176,7 +179,7 @@ export function queueDrawing(v: Visit, file: string, force = false) {
 
 /** The drawing from disk, with its record restored if visit.json lost it, or null. Never calls F13. */
 export async function cachedDrawing(v: Visit, file: string): Promise<(Drawing & { svg: string }) | null> {
-  if (v.drawings?.[file]?.status === "pending") return null;
+  if (v.drawings?.[file]?.status === "pending" && queued.has(`${v.id}/${file}`)) return null;
   let svg: string;
   try {
     svg = await fs.readFile(drawingPath(v, file), "utf8");

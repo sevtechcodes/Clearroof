@@ -1,21 +1,35 @@
 import { quoteIsGrounded } from "../transcript.js";
 import { isVisible } from "../checklist.js";
-import { Checklist, Evidence, Flag, ItemResult, PhotoTriage, TranscriptSegment, Visit, VisitResult } from "../types.js";
+import { Checklist, ChecklistItem, Evidence, Flag, ItemResult, ItemStatus, PhotoTriage, TranscriptSegment, Visit, VisitResult } from "../types.js";
 
 /**
  * Step 4 — deterministic validation and grounding. No LLM here. This is the safety net:
- *  - answers must be valid options for the item
+ *  - answers must be exactly one of the item's options (no fuzzy guessing: "unknown" never becomes "No")
  *  - every transcript quote must really exist; every photo must really exist
  *  - answers without surviving evidence are downgraded to needs_human
  *  - photos are sorted into image slots from triage; empty slots become "missing"
+ *  - Reonic's show/hide conditions are evaluated on these validated answers, in checklist order
  *  - domain rules add flags even if the model forgot them
- *  - human overrides always win
+ *  - human corrections always win (but must be valid values themselves)
  */
 const LOW_CONFIDENCE = 0.55;
+const LEVELS = new Set(["high", "medium", "low"]);
+const KINDS = new Set(["missing", "conflict", "overlooked", "quality", "risk"]);
 
-const eq = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const matchOption = (opts: string[], v: unknown) =>
-  typeof v === "string" ? opts.find((o) => eq(o, v)) ?? opts.find((o) => o.toLowerCase().includes(v.toLowerCase()) || v.toLowerCase().includes(o.toLowerCase())) : undefined;
+/** Compare option texts ignoring case, spacing and dash style ("<5 m" = "< 5 m", "2–3" = "2-3"). */
+const canon = (s: string) => s.toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, "").trim();
+const matchOption = (opts: string[], v: unknown) => (typeof v === "string" ? opts.find((o) => canon(o) === canon(v)) : undefined);
+
+const isEmpty = (v: unknown) =>
+  v === null || v === undefined || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && v.length === 0);
+
+const asArray = <T>(x: unknown): T[] => (Array.isArray(x) ? (x.filter((e) => e !== null && e !== undefined) as T[]) : []);
+
+/** The question to put to the homeowner for an item the visit did not answer. */
+const askFor = (item: ChecklistItem) => {
+  const q = item.label.trim().replace(/[:.]$/, "");
+  return /\?$/.test(q) ? q : `${q}?`;
+};
 
 export function validate(
   checklist: Checklist,
@@ -26,24 +40,16 @@ export function validate(
   overrides: Visit["overrides"],
 ): VisitResult {
   const files = new Set(photos.map((p) => p.file));
-  const items: Record<string, ItemResult> = {};
+  const raw: Record<string, ItemResult> = {};
   const flags: Flag[] = [];
+  const slotFlagged = new Set<string>(); // photos already reported through an image slot
 
-  // Answers known so far (human corrections win), used to evaluate Reonic's show/hide conditions.
-  const byId = new Map(checklist.items.map((i) => [i.id, i]));
-  const answers: Record<string, unknown> = {};
-  for (const i of checklist.items) answers[i.id] = overrides[i.id]?.value ?? fused.items[i.id]?.value;
-
+  /* ---------- pass 1: every item on its own ---------- */
   for (const item of checklist.items) {
     if (item.type === "Title" || item.type === "Description") continue;
 
-    if (item.conditions?.length && !isVisible(item, answers, byId)) {
-      items[item.id] = { value: null, status: "skipped", evidence: [], note: "Hidden by a condition in the checklist, so not filled out." };
-      continue;
-    }
-
     if (item.type === "Signature") {
-      items[item.id] = {
+      raw[item.id] = {
         value: null,
         status: "skipped",
         evidence: [],
@@ -52,154 +58,238 @@ export function validate(
       continue;
     }
 
-    if (overrides[item.id]) {
-      items[item.id] = {
-        value: overrides[item.id].value,
-        status: "filled",
-        confidence: 1,
-        source: "human",
-        evidence: [{ type: "human", detail: overrides[item.id].note ?? "Corrected by user" }],
-      };
+    const human = humanAnswer(item, overrides[item.id], files);
+    if (human) {
+      raw[item.id] = human;
       continue;
     }
 
     if (item.type === "Image") {
       const assigned = Object.values(triage)
-        .filter((t) => t.slots.includes(item.id) && files.has(t.file))
+        .filter((t) => asArray<string>(t.slots).includes(item.id) && files.has(t.file) && t.category !== "error")
         .sort((a, b) => Number(b.quality.usable) - Number(a.quality.usable));
       const usable = assigned.filter((t) => t.quality.usable);
-      items[item.id] = {
+      const issues = [...new Set(assigned.flatMap((t) => asArray<string>(t.quality.issues)))];
+      raw[item.id] = {
         value: assigned.map((t) => t.file),
         status: usable.length ? "filled" : assigned.length ? "needs_human" : "missing",
         evidence: assigned.map((t) => ({ type: "photo", file: t.file, detail: t.description })),
         note: !assigned.length
-          ? `No photo for "${item.label}". Ask the consultant or homeowner for one.`
+          ? `No photo for "${item.label}" yet. Ask the consultant or homeowner for one.`
           : !usable.length
-            ? `Only poor-quality photos (${assigned.flatMap((t) => t.quality.issues).join(", ")}). Retake recommended.`
+            ? `Only poor-quality photos (${issues.join(", ") || "unclear"}). Retake recommended.`
             : undefined,
+        ask: !assigned.length ? `Could you send a photo of: ${item.label.replace(/[:.]$/, "")}?` : undefined,
         source: "ai",
       };
-      if (!usable.length)
-        flags.push({
-          level: "medium",
-          kind: assigned.length ? "quality" : "missing",
-          itemId: item.id,
-          text: assigned.length ? `Photo for "${item.label}" is not usable: retake it.` : `Missing photo: ${item.label}`,
-        });
       continue;
     }
 
     const r = fused.items[item.id];
-    if (!r || r.value === null || r.value === undefined || (Array.isArray(r.value) && !r.value.length) || r.status === "missing") {
-      items[item.id] = { value: null, status: "missing", evidence: [], note: r?.note ?? "No evidence in photos or conversation.", source: "ai" };
+    if (!r || isEmpty(r.value) || r.status === "missing") {
+      raw[item.id] = {
+        value: null,
+        status: "missing",
+        evidence: [],
+        note: r?.note ?? "Not covered by the photos or the conversation.",
+        ask: askFor(item),
+        source: "ai",
+      };
       continue;
     }
 
     // Ground evidence.
     const evidence: Evidence[] = [];
     let dropped = 0;
-    for (const e of r.evidence ?? []) {
+    for (const e of asArray<Evidence>(r.evidence)) {
       if (e.type === "photo") {
         if (files.has(e.file)) evidence.push(e);
         else dropped++;
       } else if (e.type === "transcript") {
-        const idx = quoteIsGrounded(transcript, Number(e.segment), e.quote ?? "");
+        const idx = quoteIsGrounded(transcript, Number(e.segment), String(e.quote ?? ""));
         if (idx !== null) evidence.push({ ...e, segment: idx });
         else dropped++;
       }
     }
 
-    // Validate value against options.
+    // Value must be exactly an allowed option.
     let value = r.value;
     let note = r.note;
-    let status = r.status ?? "filled";
+    let status: ItemStatus = r.status === "conflict" || r.status === "needs_human" ? r.status : "filled";
     if (item.type === "Radio" && item.options.length) {
       const m = matchOption(item.options, Array.isArray(value) ? value[0] : value);
       if (m) value = m;
       else {
         status = "needs_human";
-        note = `Model answered "${value}", which is not an allowed option.`;
+        note = `The AI suggested "${String(value)}", which is not one of the options. Please choose.`;
+        value = null;
       }
     }
     if (item.type === "Checkbox" && item.options.length) {
-      const arr = (Array.isArray(value) ? value : [value]).map((v) => matchOption(item.options, v)).filter(Boolean) as string[];
-      if (arr.length) value = [...new Set(arr)];
-      else status = "needs_human";
+      const picked = (Array.isArray(value) ? value : [value]).map((v) => matchOption(item.options, v)).filter(Boolean) as string[];
+      if (picked.length) value = [...new Set(picked)];
+      else {
+        status = "needs_human";
+        note = "The AI's answer did not match the options. Please choose.";
+        value = null;
+      }
     }
+    if (item.type === "Freetext" && typeof value !== "string") value = Array.isArray(value) ? value.join(", ") : String(value);
 
-    let confidence = typeof r.confidence === "number" ? r.confidence : 0.5;
+    let confidence = typeof r.confidence === "number" ? Math.max(0, Math.min(1, r.confidence)) : 0.5;
     if (dropped) confidence = Math.min(confidence, 0.5);
     if (!evidence.length && status !== "conflict") {
       status = "needs_human";
-      note = (note ? note + " " : "") + "Answer had no verifiable evidence.";
+      note = (note ? note + " " : "") + "No verifiable evidence for this answer.";
     } else if (status === "filled" && confidence < LOW_CONFIDENCE) {
       status = "needs_human";
       note = (note ? note + " " : "") + "Low confidence: please check.";
     }
 
-    items[item.id] = { value, status, confidence, evidence, note, source: "ai" };
-    if (status === "conflict")
-      flags.push({ level: "high", kind: "conflict", itemId: item.id, text: `${item.label}: ${note ?? "photo and conversation disagree"}`, evidence });
+    raw[item.id] = { value, status, confidence, evidence, note, source: "ai" };
   }
 
-  // Photo quality issues (stretch goal) for photos not already reported via slots.
+  /* ---------- pass 2: show/hide conditions on validated answers, in checklist order ---------- */
+  const byId = new Map(checklist.items.map((i) => [i.id, i]));
+  const answers: Record<string, unknown> = {};
+  const items: Record<string, ItemResult> = {};
+  for (const item of checklist.items) {
+    const r = raw[item.id];
+    if (!r) continue;
+    if (item.conditions?.length && !isVisible(item, answers, byId)) {
+      items[item.id] = { value: null, status: "skipped", evidence: [], note: "Hidden: a condition in the checklist does not apply to this house.", hidden: true };
+      continue; // hidden items have no answer, so they cannot drive other conditions
+    }
+    items[item.id] = r;
+    // Only confirmed values count for conditions; an unchecked AI guess must not hide questions.
+    if (r.status === "filled") answers[item.id] = r.value;
+  }
+
+  /* ---------- flags ---------- */
+  for (const item of checklist.items) {
+    const r = items[item.id];
+    if (!r || r.hidden) continue;
+    if (item.type === "Image" && (r.status === "missing" || r.status === "needs_human") && r.source !== "human") {
+      for (const e of r.evidence) if (e.type === "photo") slotFlagged.add(e.file);
+      flags.push({
+        level: "medium",
+        kind: r.status === "missing" ? "missing" : "quality",
+        itemId: item.id,
+        text:
+          r.status === "missing"
+            ? `Missing photo: ${item.label}`
+            : `Photo for "${item.label}" is not usable (${r.evidence.map((e) => (e.type === "photo" ? e.file : "")).filter(Boolean).join(", ")}): retake it.`,
+        evidence: r.evidence,
+      });
+    }
+    if (r.status === "conflict")
+      flags.push({ level: "high", kind: "conflict", itemId: item.id, text: `${item.label}: ${r.note ?? "photo and conversation disagree"}`, evidence: r.evidence });
+  }
+
+  // Photo quality issues for photos not already reported through a slot.
   for (const t of Object.values(triage)) {
-    if (!files.has(t.file)) continue;
-    if (t.quality.issues.length)
+    if (!files.has(t.file) || slotFlagged.has(t.file)) continue;
+    if (t.category === "error") {
+      flags.push({ level: "low", kind: "quality", text: `${t.file}: could not be analysed. Re-run to try again.`, evidence: [{ type: "photo", file: t.file }] });
+      continue;
+    }
+    const issues = asArray<string>(t.quality?.issues);
+    if (issues.length)
       flags.push({
         level: t.quality.usable ? "low" : "medium",
         kind: "quality",
-        text: `${t.file}: ${t.quality.issues.join(", ")}${t.quality.usable ? "" : " (unusable)"}`,
+        text: `${t.file}: ${issues.join(", ")}${t.quality.usable ? "" : " (unusable)"}`,
         evidence: [{ type: "photo", file: t.file }],
       });
   }
 
-  // Risks seen in photos + domain rules. Rules guarantee the critical ones are never dropped.
-  const RULES: { re: RegExp; level: Flag["level"]; text: string }[] = [
-    { re: /asbest|fibre cement|fiber cement|eternit/i, level: "high", text: "Possible asbestos roof (corrugated fibre cement). Must be checked before mounting." },
-    // Only strong, visible signals of an old cabinet. "Replacement may be needed" alone is not enough:
-    // the clean-house test case showed that wording appears for modern cabinets too.
-    { re: /screw[- ]?in fuse|ceramic fuse|diazed|wooden (mounting )?board|ferraris|rotary meter|outdated meter cabinet/i, level: "high", text: "Outdated meter cabinet: replacement likely needed before PV / heat pump." },
-    { re: /no (hot water )?tank|combi boiler|instantaneous/i, level: "medium", text: "No hot water tank: a heat pump will need a new tank." },
+  // Domain rules: the critical findings are never dropped. Each rule ignores only sentences that
+  // clearly deny its own hazard ("no asbestos", "not a wooden board"), nothing else.
+  const RULES: { re: RegExp; neg: RegExp; level: Flag["level"]; text: string }[] = [
+    {
+      re: /asbest|fibre[- ]cement|fiber[- ]cement|eternit/i,
+      neg: /\b(no|not|without|free of)\b\s+(\w+\s+){0,3}(asbest|fibre[- ]cement|fiber[- ]cement|eternit)/i,
+      level: "high",
+      text: "Possible asbestos roof (corrugated fibre cement). Must be checked before mounting.",
+    },
+    {
+      re: /screw[- ]?in fuse|ceramic fuse|diazed|wooden (mounting )?board|ferraris|rotary meter|outdated meter cabinet/i,
+      neg: /\b(no|not|without|instead of)\b\s+(\w+\s+){0,3}(screw|ceramic|diazed|wooden|ferraris|rotary|outdated)/i,
+      level: "high",
+      text: "Outdated meter cabinet: replacement likely needed before PV / heat pump.",
+    },
+    {
+      re: /no (separate |dedicated )?(hot water |storage )?tank|without (a )?(hot water |storage )?tank|combi(nation)? boiler|instantaneous/i,
+      neg: /\bnot (a )?combi/i,
+      level: "medium",
+      text: "No hot water tank: a heat pump will need a new tank.",
+    },
   ];
-  const riskTexts = Object.values(triage)
+  const risks = Object.values(triage)
     .filter((t) => files.has(t.file))
-    // Only reported risks (not neutral observations), and never sentences that negate the problem
-    // ("no replacement needed", "not asbestos") — the clean-house test case caught that false alarm.
-    .flatMap((t) => t.risks.map((txt) => ({ txt, file: t.file })))
-    .filter((r) => !/\b(no|not|without|none|n't)\b[^.]{0,40}(replace|asbest|outdated|old|tank)/i.test(r.txt));
+    .flatMap((t) => asArray<string>(t.risks).map((txt) => ({ txt: String(txt), file: t.file })));
   for (const rule of RULES) {
-    const hits = riskTexts.filter((r) => rule.re.test(r.txt));
+    const hits = risks.filter((r) => rule.re.test(r.txt) && !rule.neg.test(r.txt));
     if (hits.length)
       flags.push({ level: rule.level, kind: "risk", text: rule.text, evidence: [...new Set(hits.map((h) => h.file))].map((file) => ({ type: "photo", file })) });
   }
-  // Other per-photo risks are not pushed raw: the cross-check step (fuse) already merges them into
-  // de-duplicated flags. They stay visible on each photo card in the UI.
 
-  // Model flags (overlooked items, etc.). Drop ones about items a human already settled.
-  const ruleHit = (txt: string) => RULES.some((r) => r.re.test(txt) && flags.some((f) => f.text === r.text));
-  for (const f of fused.flags ?? [])
-    if (!(f.itemId && overrides[f.itemId]) && f.kind !== "conflict" && !ruleHit(f.text) && !/photo quality|blurry/i.test(f.text))
-      flags.push({ ...f, level: f.level ?? "medium", kind: f.kind ?? "overlooked" });
+  // Model flags: well-formed only, and never about items that are hidden, settled by a human, or already answered.
+  const ruleHit = (txt: string) => RULES.some((r) => r.re.test(txt) && !r.neg.test(txt) && flags.some((f) => f.text === r.text));
+  for (const f of asArray<Flag>(fused.flags)) {
+    if (typeof f.text !== "string" || !f.text.trim()) continue;
+    const target = f.itemId ? items[f.itemId] : undefined;
+    if (target && (target.hidden || target.source === "human" || (f.kind === "missing" && target.status === "filled"))) continue;
+    if (f.kind === "conflict" || ruleHit(f.text) || /photo quality|blurry/i.test(f.text)) continue;
+    flags.push({
+      ...f,
+      level: LEVELS.has(f.level) ? f.level : "medium",
+      kind: KINDS.has(f.kind) ? f.kind : "overlooked",
+    });
+  }
 
-  // Missing required info summary for image slots handled above; answerable missing items:
   const missingQ = checklist.items.filter((i) => items[i.id]?.status === "missing" && i.type !== "Image");
   if (missingQ.length)
-    flags.push({ level: "low", kind: "missing", text: `${missingQ.length} questions not answered by photos or conversation: ask the homeowner.` });
+    flags.push({
+      level: "low",
+      kind: "missing",
+      text: `${missingQ.length} question${missingQ.length > 1 ? "s" : ""} not answered by the photos or the conversation: ask the homeowner.`,
+    });
 
   return { items, flags: dedupe(flags) };
 }
 
+/** A human correction, if it is a valid answer for this item. Empty corrections mean "let the AI decide". */
+function humanAnswer(item: ChecklistItem, o: Visit["overrides"][string] | undefined, files: Set<string>): ItemResult | null {
+  if (!o || isEmpty(o.value)) return null;
+  let value: unknown = o.value;
+  if (item.type === "Radio") value = matchOption(item.options, Array.isArray(value) ? value[0] : value);
+  else if (item.type === "Checkbox") {
+    const picked = (Array.isArray(value) ? value : [value]).map((v) => matchOption(item.options, v)).filter(Boolean);
+    value = picked.length ? [...new Set(picked)] : undefined;
+  } else if (item.type === "Image") {
+    const kept = (Array.isArray(value) ? value : [value]).filter((f) => typeof f === "string" && files.has(f));
+    value = kept.length ? kept : undefined;
+  } else if (item.type === "Freetext") value = String(value).slice(0, 4000);
+  if (isEmpty(value)) return null;
+  return {
+    value,
+    status: "filled",
+    confidence: 1,
+    source: "human",
+    evidence: [{ type: "human", detail: typeof o.note === "string" && o.note ? o.note : "Confirmed by you" }],
+  };
+}
+
 function dedupe(flags: Flag[]): Flag[] {
-  const order = { high: 0, medium: 1, low: 2 };
+  const order: Record<string, number> = { high: 0, medium: 1, low: 2 };
   const seen = new Set<string>();
   return flags
     .filter((f) => {
-      const k = f.text.toLowerCase().replace(/[^a-z]/g, "").slice(0, 50);
+      const k = `${f.kind}|${f.itemId ?? ""}|${f.text.toLowerCase().replace(/[^a-z0-9]/g, "")}`;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
     })
-    .sort((a, b) => order[a.level] - order[b.level]);
+    .sort((a, b) => (order[a.level] ?? 1) - (order[b.level] ?? 1));
 }
-

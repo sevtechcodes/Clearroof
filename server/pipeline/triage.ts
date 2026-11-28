@@ -37,7 +37,8 @@ export async function triagePhotos(
 ): Promise<Record<string, PhotoTriage>> {
   const slots = itemCatalog(imageSlots(checklist));
   const questions = itemCatalog(answerable(checklist));
-  const todo = photos.filter((p) => !cache[p.file]);
+  // New photos, plus photos whose analysis failed last time (a temporary AI error is not a bad photo).
+  const todo = photos.filter((p) => !cache[p.file] || cache[p.file].category === "error");
   let done = 0;
 
   await pool(todo, 4, async (p) => {
@@ -55,18 +56,24 @@ export async function triagePhotos(
         file: p.file,
         category: r.category ?? "other",
         description: r.description ?? "",
-        slots: Array.isArray(r.slots) ? r.slots : [],
-        quality: { usable: r.quality?.usable !== false, issues: r.quality?.issues ?? [] },
-        observations: Array.isArray(r.observations) ? r.observations : [],
-        risks: Array.isArray(r.risks) ? r.risks : [],
+        // The model's JSON is untrusted: coerce every list so later steps never crash on odd output.
+        slots: Array.isArray(r.slots) ? r.slots.map(String) : [],
+        quality: {
+          usable: r.quality?.usable !== false,
+          issues: Array.isArray(r.quality?.issues) ? r.quality.issues.map(String) : typeof r.quality?.issues === "string" ? [r.quality.issues] : [],
+        },
+        observations: Array.isArray(r.observations)
+          ? r.observations.filter((o) => o && typeof o.fact === "string").map((o) => ({ fact: o.fact, confidence: Number(o.confidence) || 0.5 }))
+          : [],
+        risks: Array.isArray(r.risks) ? r.risks.map(String) : [],
       };
     } catch (err) {
       cache[p.file] = {
         file: p.file,
         category: "error",
-        description: `Could not analyse photo: ${(err as Error).message}`,
+        description: `Could not be analysed this time (${(err as Error).message}). It is retried on the next run.`,
         slots: [],
-        quality: { usable: false, issues: ["analysis_failed"] },
+        quality: { usable: true, issues: [] },
         observations: [],
         risks: [],
       };

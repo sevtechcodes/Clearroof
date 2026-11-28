@@ -66,7 +66,8 @@ function readSession(req: Request): Session | null {
   if (!body || !sig || !safeEqual(sig, sign(body))) return null;
   try {
     const s = JSON.parse(Buffer.from(body, "base64url").toString()) as Session;
-    return typeof s.exp === "number" && s.exp > Date.now() && typeof s.email === "string" ? s : null;
+    // Re-check the allowlist on every request: removing someone from ALLOWED_EMAILS ends their session.
+    return typeof s.exp === "number" && s.exp > Date.now() && typeof s.email === "string" && allowed(s.email) ? s : null;
   } catch {
     return null;
   }

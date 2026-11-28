@@ -39,7 +39,7 @@ async function listFiles(dir: string): Promise<string[]> {
   for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...(await listFiles(p)));
-    else if (e.isFile()) out.push(p);
+    else if (e.isFile() && !e.name.endsWith(".tmp")) out.push(p);
   }
   return out;
 }
@@ -134,7 +134,11 @@ export async function getOwner(id: string): Promise<string | null> {
 export async function saveVisit(v: Visit) {
   visits.set(v.id, v);
   await fs.mkdir(visitDir(v.id), { recursive: true });
-  await fs.writeFile(path.join(visitDir(v.id), "visit.json"), JSON.stringify(v, null, 2));
+  // Write to a temp file and rename: a crash mid-write can never leave a half-written visit.json.
+  const file = path.join(visitDir(v.id), "visit.json");
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(v, null, 2));
+  await fs.rename(tmp, file);
   await pushVisit(v.id).catch((err) => console.error(`[${v.id}] Cloud Storage upload failed:`, (err as Error).message));
 }
 

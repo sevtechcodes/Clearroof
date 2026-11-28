@@ -19,6 +19,10 @@ import { cachedDrawing, f13Enabled, queueDrawing } from "./f13.js";
 
 const app = express();
 app.disable("x-powered-by");
+// Behind Cloud Run's proxy: rate limits must see the visitor's IP, not the proxy's.
+app.set("trust proxy", 1);
+// "/API/samples" must not reach "/api/samples" (the guards in auth.ts compare lower-case too).
+app.set("case sensitive routing", true);
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -47,14 +51,26 @@ app.use(requireAuth);
 app.use(visitOwnership);
 // Endpoints that trigger paid AI calls (Gemini / Gradium / Tavily) are rate limited per IP.
 const aiLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false });
+// A manual F13 retry (?retry=1) is a paid call: limited like the AI endpoints. Normal polling is not.
+const drawRetryLimiter = rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false });
+const retryGuard = (req: express.Request, res: express.Response, next: express.NextFunction) =>
+  req.query.retry === "1" ? drawRetryLimiter(req, res, next) : next();
 app.use("/api", rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: "draft-7", legacyHeaders: false }));
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024, files: 80 } });
+// Photos are shrunk in the browser (~0.5 MB each). Cloud Run caps a request at 32 MB, so we refuse
+// bigger batches early with a clear message instead of an opaque proxy error.
+const MAX_REQUEST = 30 * 1024 * 1024;
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 40 } });
+const sizeGuard = (req: express.Request, res: express.Response, next: express.NextFunction) =>
+  Number(req.headers["content-length"] ?? 0) > MAX_REQUEST
+    ? res.status(413).json({ error: "Too much at once (max 30 MB). Add the photos in smaller batches with “Add photo”." })
+    : next();
 
 /* ---------- sample data from the Reonic challenge folder ---------- */
 
 const DATA_DIR = path.resolve("data");
-const IMG_EXT = /\.(jpe?g|png|webp|heic)$/i;
-const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic" };
+// HEIC is not listed: browsers cannot display it. The UI converts photos to JPEG before upload where it can.
+const IMG_EXT = /\.(jpe?g|png|webp)$/i;
+const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
 const mimeOf = (f: string) => MIME[f.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
 
 async function walk(dir: string): Promise<string[]> {
@@ -126,13 +142,19 @@ async function addPhotos(v: Visit, uploaded: Express.Multer.File[], sampleImages
   const added: Photo[] = [];
   for (const f of uploaded) {
     if (!IMG_EXT.test(f.originalname)) continue;
-    let name = safeName(f.originalname);
-    while (existing.has(name)) name = "x_" + name;
+    // Always a servable name: "<nn>_<slug>.<ext>" (starts with a digit, short, no dots or dashes up front).
+    const ext = (f.originalname.match(IMG_EXT)?.[0] ?? ".jpg").toLowerCase();
+    const slug = safeName(f.originalname.replace(IMG_EXT, "")).replace(/^[^A-Za-z0-9]+/, "").replace(/\./g, "_").slice(0, 48) || "photo";
+    let n = v.photos.length + added.length + 1;
+    let name = `${String(n).padStart(2, "0")}_${slug}${ext}`;
+    while (existing.has(name)) name = `${String(++n).padStart(2, "0")}_${slug}${ext}`;
     await fs.writeFile(path.join(dir, name), f.buffer);
     added.push({ file: name, mimeType: f.mimetype || mimeOf(name), path: path.join(dir, name) });
     existing.add(name);
   }
+  const offered = sampleImages.length ? new Set((await samples()).images) : new Set<string>();
   for (const rel of sampleImages) {
+    if (!offered.has(rel)) continue; // only photos from the app's own library
     const src = safeData(rel);
     const name = safeName(path.basename(rel));
     if (existing.has(name)) continue;
@@ -156,7 +178,7 @@ const parseList = (x: unknown): string[] => {
 };
 
 /** Create a visit: checklist (sample path or uploaded JSON), transcript (sample path, text or file), photos. */
-app.post("/api/visits", aiLimiter, upload.fields([{ name: "photos" }, { name: "checklistFile", maxCount: 1 }, { name: "transcriptFile", maxCount: 1 }]), async (req, res) => {
+app.post("/api/visits", aiLimiter, sizeGuard, upload.fields([{ name: "photos" }, { name: "checklistFile", maxCount: 1 }, { name: "transcriptFile", maxCount: 1 }]), async (req, res) => {
   try {
     const files = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
     const body = req.body as Record<string, string>;
@@ -167,6 +189,8 @@ app.post("/api/visits", aiLimiter, upload.fields([{ name: "photos" }, { name: "c
       checklistRaw = JSON.parse(files.checklistFile[0].buffer.toString("utf8"));
       checklistName = files.checklistFile[0].originalname;
     } else if (body.checklist) {
+      // Only checklists the app offers (not arbitrary files under data/, e.g. test answers).
+      if (!(await samples()).checklists.includes(body.checklist)) return res.status(400).json({ error: "Unknown checklist." });
       checklistRaw = JSON.parse(await fs.readFile(safeData(body.checklist), "utf8"));
       checklistName = path.basename(body.checklist);
     } else return res.status(400).json({ error: "Choose a checklist." });
@@ -177,7 +201,10 @@ app.post("/api/visits", aiLimiter, upload.fields([{ name: "photos" }, { name: "c
       const c = validName(body.conversation) ? await readConversation(userOf(req), body.conversation) : null;
       if (!c) return res.status(400).json({ error: "That saved conversation was not found." });
       transcriptRaw = conversationText(c);
-    } else if (body.transcript) transcriptRaw = await fs.readFile(safeData(body.transcript), "utf8");
+    } else if (body.transcript) {
+      if (!(await samples()).transcripts.includes(body.transcript)) return res.status(400).json({ error: "Unknown sample conversation." });
+      transcriptRaw = await fs.readFile(safeData(body.transcript), "utf8");
+    }
 
     const checklist = normalizeChecklist(checklistRaw, checklistName);
     if (!checklist.items.length) return res.status(400).json({ error: "No checklist items found in that file." });
@@ -218,7 +245,7 @@ app.get("/api/visits/:id/photos/:file", async (req, res) => {
 });
 
 /** Add photos to an existing visit: only the new photos are triaged, then re-fill. */
-app.post("/api/visits/:id/photos", aiLimiter, upload.array("photos"), async (req, res) => {
+app.post("/api/visits/:id/photos", aiLimiter, sizeGuard, upload.array("photos"), async (req, res) => {
   const v = await getVisit(visitId(req.params.id));
   if (!v) return res.status(404).json({ error: "Not found" });
   if (v.status === "running") return res.status(409).json({ error: "Pipeline is running" });
@@ -292,7 +319,7 @@ app.post("/api/visits/:id/voice", aiLimiter, express.raw({ type: ["audio/*", "ap
   try {
     const text = await transcribe(req.body as Buffer, String(req.headers["content-type"] ?? "audio/wav"), String(req.query.lang ?? "en"));
     if (!text) return res.status(422).json({ error: "No speech recognised. Try again a bit closer to the mic." });
-    const index = (v.transcript.at(-1)?.index ?? -1) + 1;
+    const index = v.transcript.reduce((m, s) => Math.max(m, s.index), -1) + 1;
     v.transcript.push({ index, speaker: "Consultant (voice note)", time: new Date().toTimeString().slice(0, 8), text });
     (v.voiceNotes ??= []).push({ at: new Date().toISOString(), text, segments: [index] });
     runPipeline(v, { reextract: true });
@@ -303,7 +330,7 @@ app.post("/api/visits/:id/voice", aiLimiter, express.raw({ type: ["audio/*", "ap
 });
 
 /** F13 drawing of a photo: the sanitised SVG when ready, else its status (and it gets queued). */
-app.get("/api/visits/:id/drawings/:file", async (req, res) => {
+app.get("/api/visits/:id/drawings/:file", retryGuard, async (req, res) => {
   const file = safeSegment(req.params.file);
   if (!file) return res.status(400).end();
   const v = await getVisit(visitId(req.params.id));
@@ -326,6 +353,7 @@ app.get("/api/features", (_req, res) =>
 app.post("/api/visits/:id/rerun", aiLimiter, async (req, res) => {
   const v = await getVisit(visitId(req.params.id));
   if (!v) return res.status(404).json({ error: "Not found" });
+  if (v.status === "running") return res.status(409).json({ error: "The checklist is being updated. Try again when it is done." });
   v.triage = {};
   v.claims = [];
   runPipeline(v);

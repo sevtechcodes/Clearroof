@@ -1,0 +1,18 @@
+/* Review-screen additions (kept separate from styles.css). */
+.hero-row > *, .visit-grid > * { min-width: 0; }
+.house-card { max-width: 100%; }
+.crit-more { margin-top: 6px; padding: 0; font-weight: 600; }
+.ol-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--muted, #667085); margin: 0 0 10px; }
+.ol-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.ask { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #eef6ff; border: 1px solid #cfe2ff; font-size: 13px; color: #123a72; }
+.confirm { margin-top: 6px; padding: 0; font-weight: 600; }
+.hidden-item { opacity: 0.6; border-left-color: transparent !important; }
+.hidden-item .item-label { font-weight: 500; }
+.run-eta { margin: -8px 0 18px; }
+@media (max-width: 960px) {
+  .hero-row { grid-template-columns: minmax(0, 1fr) !important; }
+  .visit-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .side { order: -1; max-height: 60vh; }
+  .house-card canvas { max-width: 100% !important; }
+}
+.case-noimg { grid-column: 1 / -1; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--muted, #667085); background: repeating-linear-gradient(135deg, #f3f5fa 0 10px, #eef1f7 10px 20px); }

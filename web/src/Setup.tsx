@@ -3,9 +3,40 @@ import { api, Samples, SavedConversation } from "./api";
 import HouseMap from "./HouseMap";
 import VoiceNote, { toWav } from "./VoiceNote";
 import Camera from "./Camera";
+import { shrinkAll } from "./resize";
+import "./VisitFixes.css";
 
+/** Human names for the demo visits (folder names are for developers). */
+const CASE_NAMES: Record<string, [string, string]> = {
+  "case-01-asbestos-old-meter": ["Asbestos roof & old meter cabinet", "Test visit · hidden risks"],
+  "case-02-clean-modern-house": ["Modern house, no surprises", "Test visit · must not invent problems"],
+  "case-03-combi-boiler-bad-photos": ["Combi boiler & poor photos", "Test visit · conflicts and retakes"],
+  "t1-becker-gas-boiler-1959": ["Reonic visit 1 · gas boiler, 1959 house", "Reonic checklist & real transcript"],
+  "t2-fischer-oil-solar-thermal": ["Reonic visit 2 · oil heating & solar thermal", "Reonic checklist & real transcript"],
+  "t3-hoffmann-oil-terraced": ["Reonic visit 3 · oil heating, terraced house", "Reonic checklist & real transcript"],
+};
+const caseKey = (c: string) => c.split("/").pop()!;
 const caseTitle = (c: string) =>
-  c.split("/").pop()!.replace(/^case-\d+-?/, "").replace(/-/g, " ").replace(/^\w/, (m) => m.toUpperCase()) || c;
+  CASE_NAMES[caseKey(c)]?.[0] ?? caseKey(c).replace(/^case-\d+-?/, "").replace(/-/g, " ").replace(/^\w/, (m) => m.toUpperCase());
+const caseSub = (c: string) => CASE_NAMES[caseKey(c)]?.[1];
+
+/** Dropdown label for a checklist / transcript file in data/. */
+const fileLabel = (p: string) => {
+  if (/reonic\/checklist\//.test(p)) return "Reonic example checklist";
+  const t = p.match(/transcript-(\d+)\.json$/);
+  if (t) return `Reonic conversation ${t[1]}`;
+  const m = p.match(/cases\/([^/]+)\//);
+  if (m) return /checklist/.test(p) ? "ClearRoof test checklist (short)" : `Test conversation · ${caseTitle(m[1])}`;
+  return p.split("/").pop()!.replace(/\.json$/, "");
+};
+/** One entry per distinct checklist: the Reonic one first, then a single copy of our short test checklist. */
+const pickChecklists = (all: string[]) => {
+  const reonic = all.filter((c) => /reonic\/checklist\//.test(c));
+  const test = all.find((c) => /^cases\//.test(c));
+  const other = all.filter((c) => !/cases\//.test(c) && !/reonic\/checklist\//.test(c));
+  return [...reonic, ...(test ? [test] : []), ...other];
+};
+const pickTranscripts = (all: string[]) => all.filter((t) => !/reonic\/cases\//.test(t));
 
 export default function Setup({ onCreated }: { onCreated: (id: string) => void }) {
   const [samples, setSamples] = useState<Samples | null>(null);
@@ -28,7 +59,8 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
   useEffect(() => {
     api.samples().then((s) => {
       setSamples(s);
-      if (s.checklists[0]) setChecklist(s.checklists[0]);
+      const first = pickChecklists(s.checklists)[0];
+      if (first) setChecklist(first); // Reonic's checklist first when it is available
     }, (e) => setError(e.message));
     refreshSaved();
   }, []);
@@ -90,7 +122,7 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
     } else if (conv.startsWith("saved:")) fd.append("conversation", conv.slice(6));
     else if (conv.startsWith("sample:")) fd.append("transcript", conv.slice(7));
     fd.append("sampleImages", JSON.stringify([...picked]));
-    uploads.forEach((f) => fd.append("photos", f));
+    (await shrinkAll(uploads)).forEach((f) => fd.append("photos", f));
     start(fd, "custom");
   };
 
@@ -156,13 +188,13 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
       <section className="hero setup-hero">
         <div>
           <div className="eyebrow">ClearRoof · Site Visit Copilot for Reonic</div>
-          <h1>From site visit to a filled checklist <em>in under a minute.</em></h1>
+          <h1>From site visit to a filled checklist <em>in minutes, not hours.</em></h1>
           <p>
             Drop in the photos and the conversation. The copilot sorts every photo into its place in the house, fills the checklist with
             evidence for each answer, and flags what nobody should miss: an asbestos roof, an outdated meter cabinet, a photo nobody took.
           </p>
           <div className="stats">
-            <div className="stat"><b>4-step</b><span>vision → conversation → cross-check → validate</span></div>
+            <div className="stat"><b>5 steps</b><span>photos → conversation → cross-check → validate → why it matters</span></div>
             <div className="stat"><b>100%</b><span>answers with evidence</span></div>
           </div>
         </div>
@@ -180,11 +212,15 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
               return (
                 <button key={c} className="case-card" disabled={!!busy} onClick={() => startCase(c)}>
                   <div className="case-thumbs">
-                    {f.images.slice(0, 4).map((i) => <img key={i} src={api.dataUrl(i)} />)}
+                    {f.images.slice(0, 4).map((i) => <img key={i} src={api.dataUrl(i)} alt="" />)}
+                    {!f.images.length && <div className="case-noimg">Conversation only</div>}
                   </div>
                   <div className="case-body">
                     <div className="case-title">{caseTitle(c)}</div>
-                    <div className="muted sm">{f.images.length} photos · {f.transcript ? "conversation" : "no conversation"}</div>
+                    <div className="muted sm">
+                      {caseSub(c) ? `${caseSub(c)} · ` : ""}
+                      {f.images.length ? `${f.images.length} photos` : "no photos"}
+                    </div>
                   </div>
                   <span className="case-go">{busy === c ? "Starting…" : "Run →"}</span>
                 </button>
@@ -201,7 +237,7 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
             <div className="step-n">1</div>
             <h3>Checklist</h3>
             <select value={checklist} onChange={(e) => setChecklist(e.target.value)} disabled={!!checklistFile}>
-              {samples?.checklists.map((c) => <option key={c} value={c}>{c}</option>)}
+              {pickChecklists(samples?.checklists ?? []).map((c) => <option key={c} value={c}>{fileLabel(c)}</option>)}
               {!samples?.checklists.length && <option value="">No checklists in data/ yet</option>}
             </select>
             <label className="file-link">
@@ -226,7 +262,7 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
               )}
               {!!samples?.transcripts.length && (
                 <optgroup label="Samples">
-                  {samples.transcripts.map((t) => <option key={t} value={"sample:" + t}>{t}</option>)}
+                  {pickTranscripts(samples.transcripts).map((t) => <option key={t} value={"sample:" + t}>{fileLabel(t)}</option>)}
                 </optgroup>
               )}
             </select>
@@ -318,7 +354,7 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
               <div className="thumbs">
                 {samples.images.map((img) => (
                   <button key={img} className={"thumb" + (picked.has(img) ? " on" : "")} onClick={() => toggle(img)} title={img}>
-                    <img src={api.dataUrl(img)} loading="lazy" />
+                    <img src={api.dataUrl(img)} loading="lazy" alt={img.split("/").pop()} />
                     <span>{img.split("/").pop()}</span>
                   </button>
                 ))}

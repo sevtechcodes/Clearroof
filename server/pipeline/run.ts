@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { triagePhotos } from "./triage.js";
 import { extractClaims } from "./extract.js";
 import { fuse } from "./fuse.js";
@@ -12,38 +13,82 @@ const log = (v: Visit, step: string, msg: string) => {
   console.log(`[${v.id}] ${step}: ${msg}`);
 };
 
+/** What the cross-check (step 3) depends on, apart from human corrections. */
+const inputsOf = (v: Visit) =>
+  crypto
+    .createHash("sha1")
+    .update(JSON.stringify([v.photos.map((p) => p.file), v.transcript.length, v.claims, Object.keys(v.triage).sort()]))
+    .digest("hex");
+
+/* One run at a time per visit. Requests that arrive during a run are merged and run right after it. */
+const inFlight = new Map<string, Promise<void>>();
+const queued = new Map<string, { reextract: boolean }>();
+
 /**
  * Full pipeline. Steps 1 and 2 run in parallel (photos vs. conversation are independent),
- * step 3 cross-checks them, step 4 validates deterministically.
- * `reextract` = false skips step 2 when only photos or overrides changed.
+ * step 3 cross-checks them, step 4 validates deterministically, step 5 explains critical flags.
+ *
+ *  - `reextract` = false skips step 2 when only photos or corrections changed.
+ *  - When only human corrections changed, step 3 is not asked again: the stored cross-check is
+ *    re-validated with the corrections, so a correction is instant and never changes other answers.
+ *  - Never throws (it runs detached from the HTTP request).
  */
-export async function runPipeline(v: Visit, opts: { reextract?: boolean } = {}) {
-  const { reextract = true } = opts;
-  v.status = "running";
+export function runPipeline(v: Visit, opts: { reextract?: boolean } = {}): Promise<void> {
+  const reextract = opts.reextract ?? true;
+  if (inFlight.has(v.id)) {
+    const q = queued.get(v.id);
+    queued.set(v.id, { reextract: reextract || !!q?.reextract });
+    log(v, "queued", "Another update is running; this one follows right after.");
+    return inFlight.get(v.id)!;
+  }
+  v.status = "running"; // set synchronously, before any await
   v.error = undefined;
+  const p = runOnce(v, reextract)
+    .catch((err) => console.error(`[${v.id}] pipeline crashed:`, err))
+    .finally(() => {
+      inFlight.delete(v.id);
+      const next = queued.get(v.id);
+      if (next) {
+        queued.delete(v.id);
+        void runPipeline(v, next);
+      }
+    });
+  inFlight.set(v.id, p);
+  return p;
+}
+
+async function runOnce(v: Visit, reextract: boolean) {
+  // Persist the request first (e.g. a correction or a voice note), so a restart mid-run loses nothing.
+  await saveVisit(v).catch(() => undefined);
   try {
     const t0 = Date.now();
-    log(v, "start", `${v.photos.length} photos, ${v.transcript.length} transcript segments, ${v.checklist.items.length} checklist items`);
+    const onlyCorrections = !reextract && !!v.fused && !!v.result && v.fusedFrom === inputsOf(v) && v.photos.every((p) => v.triage[p.file]);
 
-    const [, claims] = await Promise.all([
-      // As soon as the photos are read, F13 starts drawing them in the background (does not block the checklist).
-      triagePhotos(v.checklist, v.photos, v.triage, (m) => log(v, "1 · photos", m)).then(() => {
-        refreshRisky(v);
-        queueAllDrawings(v);
-      }),
-      reextract || !v.claims.length
-        ? extractClaims(v.checklist, v.transcript).then((c) => {
-            log(v, "2 · conversation", `${c.length} claims extracted`);
-            return c;
-          })
-        : Promise.resolve(v.claims),
-    ]);
-    v.claims = claims;
+    if (onlyCorrections) {
+      log(v, "4 · validate", "Applying your correction…");
+    } else {
+      log(v, "start", `${v.photos.length} photos, ${v.transcript.length} transcript segments, ${v.checklist.items.length} checklist items`);
+      const [, claims] = await Promise.all([
+        // As soon as the photos are read, F13 starts drawing them in the background (does not block the checklist).
+        triagePhotos(v.checklist, v.photos, v.triage, (m) => log(v, "1 · photos", m)).then(() => {
+          refreshRisky(v);
+          queueAllDrawings(v);
+        }),
+        reextract || !v.claims.length
+          ? extractClaims(v.checklist, v.transcript).then((c) => {
+              log(v, "2 · conversation", `${c.length} claims extracted`);
+              return c;
+            })
+          : Promise.resolve(v.claims),
+      ]);
+      v.claims = claims;
 
-    log(v, "3 · cross-check", "Combining photo observations and conversation claims…");
-    const fused = await fuse(v.checklist, v.triage, v.claims, v.overrides);
+      log(v, "3 · cross-check", "Combining photo observations and conversation claims…");
+      v.fused = await fuse(v.checklist, v.triage, v.claims, v.overrides);
+      v.fusedFrom = inputsOf(v);
+    }
 
-    v.result = validate(v.checklist, v.photos, v.transcript, v.triage, fused, v.overrides);
+    v.result = validate(v.checklist, v.photos, v.transcript, v.triage, v.fused!, v.overrides);
     const counts = Object.values(v.result.items).reduce<Record<string, number>>((a, r) => ((a[r.status] = (a[r.status] ?? 0) + 1), a), {});
     log(v, "4 · validate", `${JSON.stringify(counts)}, ${v.result.flags.length} flags`);
     await research(v, v.result.flags, (m) => log(v, "5 · why it matters", m));
@@ -54,10 +99,11 @@ export async function runPipeline(v: Visit, opts: { reextract?: boolean } = {}) 
     v.error = (err as Error).message;
     log(v, "error", v.error);
   }
-  await saveVisit(v);
+  v.runs = (v.runs ?? 0) + 1;
+  await saveVisit(v).catch((err) => console.error(`[${v.id}] could not save visit:`, (err as Error).message));
 }
 
-/** Overrides only: re-run the deterministic step plus the cheap text-only cross-check. */
+/** Corrections only: re-validate around them (no AI call when nothing else changed). */
 export async function applyOverrides(v: Visit) {
   return runPipeline(v, { reextract: false });
 }

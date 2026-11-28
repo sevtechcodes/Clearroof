@@ -98,8 +98,9 @@ function normalizeReonic(raw: RChecklist, fallbackName: string): Checklist {
           type,
           label: it.title ?? "",
           description: it.description || undefined,
-          options: (it.parts ?? []).map((p) => p.text ?? "").filter(Boolean),
-          optionIds: it.parts?.length ? it.parts.map((p) => p.id) : undefined,
+          // Keep options and their Reonic part ids aligned (skip parts without text in both).
+          options: (it.parts ?? []).filter((p) => p.text).map((p) => p.text!),
+          optionIds: it.parts?.some((p) => p.text) ? it.parts.filter((p) => p.text).map((p) => p.id) : undefined,
           required: it.required,
           signer: it.signingPersonType,
         });
@@ -113,9 +114,16 @@ function normalizeReonic(raw: RChecklist, fallbackName: string): Checklist {
 export function isVisible(item: ChecklistItem, answers: Record<string, unknown>, byId: Map<string, ChecklistItem>): boolean {
   for (const c of item.conditions ?? []) {
     const ref = byId.get(c.itemId);
-    const v = answers[c.itemId];
-    const text = c.partText ?? (ref && ref.optionIds ? ref.options[ref.optionIds.indexOf(c.partId)] : undefined);
-    const filled = text !== undefined && (Array.isArray(v) ? v.includes(text) : v === text);
+    let filled: boolean;
+    if (!ref && byId.has(`${c.itemId}__${c.partId}`)) {
+      // Condition on an Image part: "filled" means the slot has at least one photo.
+      const photos = answers[`${c.itemId}__${c.partId}`];
+      filled = Array.isArray(photos) && photos.length > 0;
+    } else {
+      const v = answers[c.itemId];
+      const text = c.partText ?? (ref && ref.optionIds ? ref.options[ref.optionIds.indexOf(c.partId)] : undefined);
+      filled = text !== undefined && (Array.isArray(v) ? v.includes(text) : v === text);
+    }
     const holds = filled === c.filled;
     if (c.action === "show" && !holds) return false;
     if (c.action === "hide" && holds) return false;

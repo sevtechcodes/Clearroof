@@ -58,10 +58,14 @@ export function houseFacts(v: Visit): Facts {
       const m = c.match(re);
       return !!m && !NEG.test(c.slice(0, m.index)); // "no wooden board" is negated, "wooden board without a cabinet" is not
     });
+  // Hazards come from the verified flags (validate.ts rules + cross-check), the same source as the flags panel,
+  // so the house never shows a hazard the planner can't see in the list.
+  const flags = (v.result?.flags ?? []).filter((f) => f.level === "high" || f.kind === "risk").map((f) => f.text.toLowerCase());
+  const flagged = (re: RegExp) => flags.some((t) => re.test(t) && !/\b(no|not|without)\s+(sign|evidence|indication)s?\s+of\b/.test(t));
   return {
-    asbestos: has(/asbestos|fibre[- ]cement|fiber[- ]cement|eternit|corrugated/),
+    asbestos: flagged(/asbestos/),
     darkRoof: has(/anthracite|black (roof|tile)|slate/),
-    oldMeter: has(/wooden board|screw-in fuse|outdated meter|old meter cabinet|no free meter/) || /no free meter (space|slot)/.test(all),
+    oldMeter: flagged(/outdated meter cabinet|meter cabinet.*replace|wooden board|screw-in fuse/),
     combi: has(/combi/),
     tank: has(/tank|cylinder/),
     existingPv: has(/existing (pv|solar)|(pv|solar) (modules|system|panels) (is |are )?(already )?installed|already (has|have) (pv|solar)|equipped with pv/),
