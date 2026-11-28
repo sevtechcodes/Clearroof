@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./env.js";
 import express from "express";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -9,7 +9,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { normalizeChecklist } from "./checklist.js";
 import { normalizeTranscript } from "./transcript.js";
-import { getVisit, saveVisit, visitDir } from "./store.js";
+import { getVisit, saveVisit, syncSampleData, visitDir } from "./store.js";
+import { authRouter, requireAuth } from "./auth.js";
 import { runPipeline } from "./pipeline/run.js";
 import { Photo, Visit } from "./types.js";
 import { transcribe } from "./voice.js";
@@ -33,6 +34,9 @@ app.use(
   }),
 );
 app.use(express.json({ limit: "1mb" }));
+// Two-factor login (Vonage Verify). Active when ACCESS_CODE is set; protects every /api route.
+app.use(authRouter);
+app.use(requireAuth);
 // Endpoints that trigger paid AI calls (Gemini / Gradium / Tavily) are rate limited per IP.
 const aiLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false });
 app.use("/api", rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: "draft-7", legacyHeaders: false }));
@@ -265,6 +269,12 @@ if (process.env.NODE_ENV === "production") {
   app.use(express.static(path.resolve("dist")));
   app.get("/{*splat}", (_req, res) => res.sendFile("index.html", { root: path.resolve("dist") }));
 }
+
+// Private sample data (e.g. Reonic's) lives in Cloud Storage, never in the repo or the image.
+syncSampleData(DATA_DIR).then(
+  (n) => n && console.log(`Synced ${n} private sample files from Cloud Storage`),
+  (err) => console.error("Sample data sync failed:", (err as Error).message),
+);
 
 const port = Number(process.env.PORT ?? 8787);
 app.listen(port, () => console.log(`ClearRoof API on http://localhost:${port} (model: ${process.env.GEMINI_MODEL || "gemini-4-neon"})`));
