@@ -2,14 +2,6 @@
 .hero-row > *, .visit-grid > * { min-width: 0; }
 .house-card { max-width: 100%; }
 .crit-more { margin-top: 6px; padding: 0; font-weight: 600; }
-.ol-legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 600; margin: 0 0 12px; }
-.ol-legend span { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 7px; border-radius: 999px; border: 1px solid currentColor; }
-.ol-legend span:has(.filled) { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
-.ol-legend span:has(.conflict) { color: var(--conflict-ink); border-color: var(--conflict); background: var(--conflict-bg); }
-.ol-legend span:has(.needs_human) { color: var(--info); background: color-mix(in srgb, var(--info) 10%, transparent); }
-.ol-legend span:has(.missing) { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
-.ol-legend .dot, .outline .dots .dot { width: 10px; height: 10px; flex-shrink: 0; display: inline-block; }
-.outline .dots { gap: 4px; }
 .ask { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #eef6ff; border: 1px solid #cfe2ff; font-size: 13px; color: #123a72; }
 .confirm { margin-top: 6px; padding: 0; font-weight: 600; }
 .hidden-item { opacity: 0.6; border-left-color: transparent !important; }
@@ -103,27 +95,11 @@ svg.house text.z-lbl { fill: #10203f; stroke: rgba(255, 255, 255, 0.92); stroke-
 @media (prefers-reduced-motion: reduce) { .house .route.flowing { animation: none; } }
 
 /* Outline: one summary line + stacked bar per section instead of a dot per question. */
-.ol-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.ol-name { font-weight: 600; color: var(--ink, #1d2433); }
-.ol-count { font-size: 11px; color: var(--muted, #667085); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ol-bar { display: flex; gap: 2px; height: 6px; border-radius: 999px; overflow: hidden; background: var(--line, #e3e6ee); }
-.ol-bar i { display: block; min-width: 6px; }
-.ol-bar .filled { background: var(--ok); }
-.ol-bar .missing { background: var(--bad); }
-.ol-bar .conflict { background: var(--conflict); }
-.ol-bar .needs_human { background: var(--info); }
-.ol-sum { font-size: 11.5px; font-weight: 600; }
-.ol-sum.missing { color: var(--bad); }
-.ol-sum.conflict { color: var(--conflict-ink); }
-.ol-sum.needs_human { color: var(--info); }
-.ol-sum.filled { color: var(--ok); }
 
 /* Section headings: icon tile + accent colour per section. */
 .sec-icon { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; font-size: 14px; line-height: 1; flex-shrink: 0;
   background: color-mix(in srgb, var(--sec, #667085) 16%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sec, #667085) 35%, transparent); }
 .segment h3.sec-title { display: flex; align-items: center; gap: 10px; font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--ink, #1d2433); margin: 16px 0 6px; }
-.segment h3.sec-title::after { content: ""; flex: 1; height: 3px; border-radius: 999px; min-width: 24px;
-  background: linear-gradient(90deg, var(--sec, #667085), transparent); opacity: 0.55; }
 .segment h3.sec-title .sec-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 18px; }
 
 /* existing lines between floors (context only) and isolator switches */

@@ -60,9 +60,6 @@ const safeHost = (u: string) => {
   }
 };
 const ATTENTION: Status[] = ["conflict", "needs_human", "missing"];
-/** Outline summary: most urgent first, answered last (matches the legend colours). */
-const OUTLINE_ORDER = ["missing", "conflict", "needs_human", "filled"] as const;
-const OUTLINE_WORD: Record<string, string> = { missing: "missing", conflict: "conflict", needs_human: "to check" };
 
 type Filter = "all" | Status;
 type Focus = { segment: number; quote?: string } | null;
@@ -426,34 +423,6 @@ export default function VisitView({ id }: { id: string }) {
 
       {!firstRun && (
         <div className="visit-grid">
-          <nav className="outline" aria-label="Checklist sections">
-            {groups.map((g, gi) => {
-              const rs = g.items.map((it) => results[it.id]).filter((r): r is R => !!r && !(r as R).hidden && r.status !== "skipped");
-              if (!rs.length || !segVisible(g)) return null;
-              const showBlock = gi === 0 || groups[gi - 1].block !== g.block;
-              const count: Record<string, number> = {};
-              for (const r of rs) count[r.status] = (count[r.status] ?? 0) + 1;
-              count.filled ??= 0;
-              const open = rs.length - count.filled;
-              return (
-                <div key={g.key}>
-                  {showBlock && <div className="ol-block">{blockName(g.block)}</div>}
-                  <a className="ol-seg" href={`#seg-${gi}`}>
-                    <span className="ol-row">
-                      <span className="ol-name">{sectionName(g.block, g.segment)}</span>
-                      <span className="ol-count">{count.filled}/{rs.length}</span>
-                    </span>
-                    <span className="ol-bar" aria-hidden="true">
-                      {OUTLINE_ORDER.map((st) => count[st] ? <i key={st} className={st} style={{ flexGrow: count[st] }} /> : null)}
-                    </span>
-                    <span className={"ol-sum " + (OUTLINE_ORDER.find((st) => count[st]) ?? "filled")}>
-                      {open ? OUTLINE_ORDER.filter((st) => st !== "filled" && count[st]).map((st) => `${count[st]} ${OUTLINE_WORD[st]}`).join(" · ") : "✓ all answered"}
-                    </span>
-                  </a>
-                </div>
-              );
-            })}
-          </nav>
 
           <section className="checklist">
             {groups.map((g, gi) => {

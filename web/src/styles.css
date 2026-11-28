@@ -161,11 +161,7 @@ select:focus, textarea:focus { outline: 2px solid var(--brand-soft); border-colo
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 12px); } }
 
 /* ---------- 3-column layout ---------- */
-.visit-grid { display: grid; grid-template-columns: 210px minmax(0, 1fr) 400px; gap: 18px; align-items: start; margin-top: 18px; }
-.outline { position: sticky; top: 80px; font-size: 13px; max-height: calc(100vh - 100px); overflow: auto; }
-.ol-block { font-weight: 700; color: var(--brand); margin: 12px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
-.ol-seg { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 8px; color: var(--ink-2); text-decoration: none; }
-.ol-seg:hover { background: var(--surface); }
+.visit-grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; margin-top: 18px; }
 .dots { display: flex; gap: 3px; flex-wrap: wrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .dot.filled { background: var(--ok); }
@@ -291,7 +287,6 @@ mark { background: #ffe58a; border-radius: 3px; padding: 0 2px; }
 
 @media (max-width: 1280px) {
   .visit-grid { grid-template-columns: minmax(0, 1fr) 380px; }
-  .outline { display: none; }
 }
 @media (max-width: 960px) {
   .visit-grid, .steps3, .stepper { grid-template-columns: 1fr; }
