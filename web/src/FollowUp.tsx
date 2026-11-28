@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ItemResult, Visit } from "./api";
+import { api, ItemResult, Visit } from "./api";
 import "./FollowUp.css";
 import VoiceInterview from "./VoiceInterview";
+import { PhotoLibrary } from "./PhotoLibrary";
 
 /**
  * "To complete this record": everything the visit still lacks, grouped into
@@ -109,6 +110,7 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
   const [sent, setSent] = useState<{ to: string; at: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [voice, setVoice] = useState(false);
+  const [lib, setLib] = useState(false);
   useEffect(() => {
     setSubject(draft.subject);
     setBody(draft.body);
@@ -160,6 +162,23 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
             <button className="link" onClick={onClose} aria-label="Close">✕</button>
           </div>
           {group("📷", "Photos to take", "Missing or unusable photos", list.photos)}
+          {list.photos.length > 0 && (
+            <button className="btn ghost sm fu-lib" onClick={() => setLib(true)} title="Add ready-made photos from the app's library">
+              🖼 Add from photo library
+            </button>
+          )}
+          {lib && (
+            <PhotoLibrary
+              onClose={() => setLib(false)}
+              onAdd={async (images) => {
+                const fd = new FormData();
+                fd.append("sampleImages", JSON.stringify(images));
+                await api.addPhotos(v.id, fd);
+                // The photos are analysed on the server; reload so the review screen follows the update.
+                location.reload();
+              }}
+            />
+          )}
           {group("💬", "Questions for the homeowner", "Not answered by the photos or the conversation", list.questions)}
           {list.questions.length > 0 && (
             <button className="btn primary sm fu-voice" onClick={() => setVoice(true)} title="ClearRoof reads each question aloud and writes down the spoken answer (Gradium)">

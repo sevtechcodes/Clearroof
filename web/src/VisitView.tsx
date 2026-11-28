@@ -13,6 +13,7 @@ import RouteLegend from "./RouteLegend";
 import { houseRoutes } from "./houseRoutes";
 import { houseFacts } from "./houseFacts";
 import { buildFollowUp, FollowUpCard, FollowUpDialog } from "./FollowUp";
+import { AddPhotoButton } from "./PhotoLibrary";
 
 const STATUS_LABEL: Record<Status, string> = {
   filled: "Answered",
@@ -342,27 +343,23 @@ export default function VisitView({ id }: { id: string }) {
               </div>
             </div>
             <div className="ov-actions">
-              <label className={"btn ghost" + (running ? " disabled" : "")}>
-                📷 Add photo
-                <input
-                  hidden
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  disabled={running}
-                  onChange={(e) => {
-                    const list = Array.from(e.target.files ?? []);
-                    e.target.value = "";
-                    act(
-                      shrinkAll(list).then((small) => {
-                        const fd = new FormData();
-                        small.forEach((f) => fd.append("photos", f));
-                        return api.addPhotos(id, fd);
-                      }),
-                    );
-                  }}
-                />
-              </label>
+              <AddPhotoButton
+                disabled={running}
+                onFiles={(list) =>
+                  act(
+                    shrinkAll(list).then((small) => {
+                      const fd = new FormData();
+                      small.forEach((f) => fd.append("photos", f));
+                      return api.addPhotos(id, fd);
+                    }),
+                  )
+                }
+                onLibrary={async (images) => {
+                  const fd = new FormData();
+                  fd.append("sampleImages", JSON.stringify(images));
+                  await act(api.addPhotos(id, fd));
+                }}
+              />
               <VoiceNote
                 disabled={running}
                 onDone={async (wav) => {
