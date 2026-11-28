@@ -8,6 +8,10 @@ import { DrawingLabels, DrawingView, useDrawing, WipeView } from "./Drawing";
 import VoiceNote from "./VoiceNote";
 import "./VisitFixes.css";
 import { shrinkAll } from "./resize";
+import { blockName, sectionName } from "./sectionNames";
+import RouteLegend from "./RouteLegend";
+import { houseRoutes } from "./houseRoutes";
+import { houseFacts } from "./houseFacts";
 import { buildFollowUp, FollowUpCard, FollowUpDialog } from "./FollowUp";
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -41,7 +45,11 @@ export function humanize(v: Visit, text: string): string {
   let out = text;
   for (const p of v.photos) out = out.split(p.file).join(photoName(v, p.file));
   out = out.replace(/\b(the )?(photos?|image|picture) (?=Photo \d)/gi, "");
-  return out.replace(/\(segment #?(\d+)\)/gi, "(line $1)").replace(/\bsegment #?(\d+)/gi, "line $1");
+  return out
+    .replace(/\(segment #?(\d+)\)/gi, "(line $1)")
+    .replace(/\b(transcript )?segments? #?(\d+)/gi, "line $2")
+    .replace(/\btranscript #(\d+)/gi, "line $1")
+    .replace(/(^|[\s(\/,])#(\d{1,4})\b/g, "$1line $2");
 }
 const safeHost = (u: string) => {
   try {
@@ -51,8 +59,6 @@ const safeHost = (u: string) => {
     return null;
   }
 };
-/** Checklist block names as shown to people: Reonic's "PV" reads "Solar (PV)". */
-const blockName = (b: string) => b.replace(/\bPV\b/g, "Solar (PV)");
 const ATTENTION: Status[] = ["conflict", "needs_human", "missing"];
 
 type Filter = "all" | "attention" | Status;
@@ -267,6 +273,7 @@ export default function VisitView({ id }: { id: string }) {
             ) : (
               <>
                 <HouseMap visit={v} active={zone} onZone={setZone} onPhoto={setLightbox} />
+                <RouteLegend routes={houseRoutes(v, houseFacts(v))} active={zone} onZone={setZone} />
                 <div className="house-hint">{zone ? <>Showing <b>{ZONES[zone].label}</b> · <button className="link light" onClick={() => setZone(null)}>show all</button></> : "Tap a zone to open its details"}</div>
               </>
             )}
@@ -368,8 +375,17 @@ export default function VisitView({ id }: { id: string }) {
                 }}
               />
               <button className="btn ghost" disabled={running} onClick={() => act(api.rerun(id))}>↻ Re-run</button>
-              <button className="btn primary" disabled={running || v.status === "error"} onClick={exportJson} title="Answers with Reonic's item and option ids, evidence and flags (JSON)">
-                Export for planner
+              <a
+                className={"btn primary" + (running || v.status === "error" ? " disabled" : "")}
+                href={`?visit=${encodeURIComponent(v.id)}&report=1`}
+                target="_blank"
+                rel="noreferrer"
+                title="A printable report for the planner (save as PDF)"
+              >
+                📄 Planner report
+              </a>
+              <button className="btn ghost" disabled={running || v.status === "error"} onClick={exportJson} title="Answers with Reonic's item and option ids, evidence and flags (JSON)">
+                ⬇ Export JSON
               </button>
             </div>
           </div>
@@ -427,7 +443,7 @@ export default function VisitView({ id }: { id: string }) {
                 <div key={g.key}>
                   {showBlock && <div className="ol-block">{blockName(g.block)}</div>}
                   <a className="ol-seg" href={`#seg-${gi}`}>
-                    <span>{g.segment.replace(`${g.block}: `, "")}</span>
+                    <span>{sectionName(g.block, g.segment)}</span>
                     <span className="dots">
                       {rs.map((r, i) => <i key={i} className={`dot ${r.status}`} />)}
                     </span>
@@ -448,7 +464,7 @@ export default function VisitView({ id }: { id: string }) {
                   <div className="segment">
                     {g.segment && g.segment !== g.block && (
                       <div className="seg-head">
-                        <h3>{g.segment.replace(`${g.block}: `, "")}</h3>
+                        <h3>{sectionName(g.block, g.segment)}</h3>
                         <SectionBadge items={g.items} results={results} />
                       </div>
                     )}

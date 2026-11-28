@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Setup from "./Setup";
 import VisitView from "./VisitView";
 import Login from "./Login";
+import Report from "./Report";
 
 type Me = { authenticated: boolean; required: boolean; clientId?: string; email?: string; name?: string };
 
@@ -35,6 +36,8 @@ export default function App() {
 
   // The sign-in page is a full-screen layout with its own branding.
   if (me && locked) return <Login onDone={checkAuth} clientId={me.clientId ?? ""} />;
+  // Planner report: a printable page of its own (?visit=<id>&report=1).
+  if (me && visitId && new URLSearchParams(location.search).get("report") === "1") return <Report id={visitId} />;
 
   return (
     <div className="app">

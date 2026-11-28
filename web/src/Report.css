@@ -1,0 +1,64 @@
+/* Planner report: screen preview + A4 print. */
+.rp { background: #eef1f6; min-height: 100vh; padding: 20px 16px 60px; color: #0d1530; font: 13px/1.5 Inter, system-ui, sans-serif; }
+.rp-msg { padding: 60px; text-align: center; color: #667085; }
+.rp-toolbar { max-width: 210mm; margin: 0 auto 14px; display: flex; gap: 12px; align-items: center; }
+.rp-doc { max-width: 210mm; margin: 0 auto; background: #fff; padding: 16mm 15mm; box-shadow: 0 10px 40px -20px rgba(16, 24, 40, 0.4); }
+.rp-head { display: flex; justify-content: space-between; gap: 16px; border-bottom: 2px solid #0f1d6b; padding-bottom: 12px; }
+.rp-brand { font-size: 11px; font-weight: 700; color: #3a4ff0; text-transform: uppercase; letter-spacing: 0.08em; }
+.rp-head h1 { margin: 4px 0 2px; font-size: 22px; letter-spacing: -0.01em; }
+.rp-meta { color: #5b6478; font-size: 12px; }
+.rp-score { text-align: right; min-width: 120px; }
+.rp-score b { display: block; font-size: 30px; color: #0f8a5f; line-height: 1.1; }
+.rp-score span { font-size: 11px; color: #5b6478; }
+.rp-kpis { display: grid; grid-template-columns: repeat(5, 1fr); margin: 14px 0 6px; border: 1px solid #e3e7f0; border-radius: 8px; }
+.rp-kpis div { padding: 8px 10px; }
+.rp-kpis div + div { border-left: 1px solid #e3e7f0; }
+.rp-kpis b { display: block; font-size: 18px; }
+.rp-kpis span { font-size: 11px; color: #5b6478; }
+.rp-kpis .warn b { color: #b25600; }
+.rp-kpis .bad b { color: #c62839; }
+.rp-block { margin-top: 18px; }
+.rp-block h2 { font-size: 14px; margin: 0 0 8px; color: #0f1d6b; text-transform: uppercase; letter-spacing: 0.05em; }
+.rp-critical { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.rp-critical li { padding-left: 2px; }
+.rp-why { color: #344054; font-size: 12px; margin-top: 2px; }
+.rp-src { color: #8a92a6; font-size: 11px; }
+.rp-asks, .rp-other { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rp-asks li { padding: 5px 8px; background: #eef6ff; border-radius: 6px; }
+.rp-lvl { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; background: #eff1f6; color: #5b6478; }
+.rp-lvl.medium { background: #fff2df; color: #b25600; }
+.rp-section { margin-top: 10px; break-inside: avoid-page; }
+.rp-blockname { margin-top: 14px; font-size: 12px; font-weight: 800; color: #3a4ff0; text-transform: uppercase; letter-spacing: 0.06em; }
+.rp-sechead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 1px solid #e3e7f0; padding-bottom: 2px; }
+.rp-sechead h3 { margin: 4px 0; font-size: 13px; }
+.rp-sign { font-size: 11px; font-weight: 700; color: #5b6478; }
+.rp-sign.ready { color: #0f8a5f; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.rp-table td { padding: 5px 6px; border-bottom: 1px solid #f0f2f6; vertical-align: top; }
+.rp-table td.q { width: 32%; color: #344054; }
+.rp-table td.a { width: 24%; font-weight: 600; }
+.rp-table td.s { width: 10%; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.rp-table td.e { color: #5b6478; font-size: 11px; }
+.rp-table tr.filled td.s { color: #0f8a5f; }
+.rp-table tr.conflict td.s { color: #b25600; }
+.rp-table tr.needs_human td.s { color: #5a45d6; }
+.rp-table tr.missing td.s { color: #c62839; }
+.rp-human { color: #0f8a5f; font-weight: 600; font-size: 11px; }
+.rp-note { color: #8a5a00; }
+.rp-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.rp-photos figure { margin: 0; break-inside: avoid; }
+.rp-photos img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 6px; border: 1px solid #e3e7f0; }
+.rp-photos figcaption { font-size: 11px; color: #5b6478; display: grid; gap: 2px; margin-top: 3px; }
+.rp-photos figcaption b { color: #0d1530; }
+.rp-foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid #e3e7f0; font-size: 10.5px; color: #8a92a6; }
+
+@media print {
+  @page { size: A4; margin: 12mm; }
+  .no-print { display: none !important; }
+  .rp { background: #fff; padding: 0; }
+  .rp-doc { box-shadow: none; padding: 0; max-width: none; }
+  .rp-photos-page { break-before: page; }
+  a { color: inherit; text-decoration: none; }
+}
+.rp-critical li, .rp-other li, .rp-table td { min-width: 0; overflow-wrap: anywhere; }
+.rp-src { overflow-wrap: anywhere; word-break: break-word; }

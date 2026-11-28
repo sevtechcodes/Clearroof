@@ -79,7 +79,7 @@ export function validate(
           : !usable.length
             ? `Only poor-quality photos (${issues.join(", ") || "unclear"}). Retake recommended.`
             : undefined,
-        ask: !assigned.length ? `Could you send a photo of: ${item.label.replace(/[:.]$/, "")}?` : undefined,
+        ask: !assigned.length ? `Photo needed: ${item.label.replace(/[:.?]$/, "")}` : undefined,
         source: "ai",
       };
       continue;
