@@ -72,3 +72,12 @@
 .sec-badge { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: var(--gray-bg, #eff1f6); color: var(--muted, #667085); white-space: nowrap; }
 .sec-badge.ready { background: var(--ok-bg, #e5f6ee); color: var(--ok, #0f8a5f); }
 .seg { white-space: nowrap; }
+
+/* House drawing: calmer labels on the daytime sky, visible keyboard focus */
+.house .z-lbl { fill: #10203f; stroke: rgba(255, 255, 255, 0.92); stroke-width: 2.4px; stroke-linejoin: round; font-weight: 700; }
+.house .hotspot:focus-visible, .house .landed:focus-visible { outline: none; }
+.house .hotspot:focus-visible circle:nth-child(2) { stroke: #3a4ff0; stroke-width: 4; }
+.house .landed:focus-visible rect { fill: #3a4ff0; }
+.file-chosen { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ok, #0f8a5f); }
+svg.house text.z-lbl { fill: #10203f; stroke: rgba(255, 255, 255, 0.92); stroke-width: 2.4px; stroke-linejoin: round; font-weight: 700; }
+.hero-row > .house-card:not(.is3d) { align-self: start; }

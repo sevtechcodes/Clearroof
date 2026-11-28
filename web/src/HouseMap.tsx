@@ -1,4 +1,5 @@
 import { Item, ItemResult, Status, Visit } from "./api";
+import "./VisitFixes.css";
 
 /** The six places a consultant looks at during a visit. Checklist items and photos are mapped onto them. */
 export type Zone = "customer" | "roof" | "building" | "meter" | "heating" | "hp";
@@ -205,7 +206,16 @@ export default function HouseMap(props: {
           const y = zz.y - 22 + i * 5;
           const bad = v?.triage[f] && !v.triage[f].quality.usable;
           return (
-            <g key={f} className="landed" style={{ transformOrigin: `${x + 22}px ${y + 16}px` }} onClick={() => onPhoto?.(f)}>
+            <g
+              key={f}
+              className="landed"
+              style={{ transformOrigin: `${x + 22}px ${y + 16}px` }}
+              onClick={() => onPhoto?.(f)}
+              role="button"
+              tabIndex={onPhoto ? 0 : -1}
+              aria-label={`Open photo in ${ZONES[z].label}`}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPhoto?.(f))}
+            >
               <rect x={x - 2} y={y - 2} width="48" height="36" rx="4" fill={bad ? "#ffab2e" : "#fff"} />
               <image href={v ? `/api/visits/${v.id}/photos/${encodeURIComponent(f)}` : ""} x={x} y={y} width="44" height="32" preserveAspectRatio="xMidYMid slice" />
             </g>
@@ -218,8 +228,8 @@ export default function HouseMap(props: {
         <g className="tray">
           {waiting.slice(0, 10).map((f, i) => (
             <g key={f} className="waiting" style={{ animationDelay: `${i * 0.12}s` }}>
-              <rect x={12 + i * 24} y={330} width="40" height="30" rx="3" fill="#fff" opacity="0.9" />
-              <image href={`/api/visits/${v!.id}/photos/${encodeURIComponent(f)}`} x={14 + i * 24} y={332} width="36" height="26" preserveAspectRatio="xMidYMid slice" />
+              <rect x={196 + i * 24} y={10} width="40" height="30" rx="3" fill="#fff" opacity="0.9" />
+              <image href={`/api/visits/${v!.id}/photos/${encodeURIComponent(f)}`} x={198 + i * 24} y={12} width="36" height="26" preserveAspectRatio="xMidYMid slice" />
             </g>
           ))}
         </g>
@@ -233,7 +243,17 @@ export default function HouseMap(props: {
         const color = COLOR[s.status];
         const on = active === z;
         return (
-          <g key={z} className={"hotspot" + (on ? " on" : "") + (s.status !== "none" && s.status !== "filled" ? " alert" : "")} onClick={() => onZone?.(on ? null : z)} transform={`translate(${zz.x} ${zz.y})`}>
+          <g
+            key={z}
+            className={"hotspot" + (on ? " on" : "") + (s.status !== "none" && s.status !== "filled" ? " alert" : "")}
+            onClick={() => onZone?.(on ? null : z)}
+            transform={`translate(${zz.x} ${zz.y})`}
+            role="button"
+            tabIndex={onZone ? 0 : -1}
+            aria-pressed={on}
+            aria-label={`${zz.label}${s.open ? `, ${s.open} open` : ""}`}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onZone?.(on ? null : z))}
+          >
             <circle r="24" fill={color} opacity="0.18" className="halo" />
             <circle r="15" fill="#0d1530" stroke={color} strokeWidth="2.5" filter="url(#glow)" />
             <text y="5" textAnchor="middle" fontSize="13">{zz.icon}</text>

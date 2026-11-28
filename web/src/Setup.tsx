@@ -130,7 +130,16 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
     } else if (conv.startsWith("saved:")) fd.append("conversation", conv.slice(6));
     else if (conv.startsWith("sample:")) fd.append("transcript", conv.slice(7));
     fd.append("sampleImages", JSON.stringify([...picked]));
-    (await shrinkAll(uploads)).forEach((f) => fd.append("photos", f));
+    const small = await shrinkAll(uploads);
+    // HEIC that this browser could not convert (e.g. Chrome): say so instead of silently dropping it.
+    const heic = small.filter((f) => /\.(heic|heif)$/i.test(f.name) || /hei[cf]/i.test(f.type));
+    if (heic.length) {
+      setError(
+        `${heic.length} iPhone photo${heic.length > 1 ? "s are" : " is"} in HEIC format, which this browser cannot convert. ` +
+          `Export as JPEG (or set iPhone camera to "Most Compatible") and add ${heic.length > 1 ? "them" : "it"} again.`,
+      );
+    }
+    small.filter((f) => !heic.includes(f)).forEach((f) => fd.append("photos", f));
     start(fd, "custom");
   };
 
@@ -300,10 +309,19 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
               {pickChecklists(samples?.checklists ?? []).map((c) => <option key={c} value={c}>{fileLabel(c)}</option>)}
               {!samples?.checklists.length && <option value="">No checklists in data/ yet</option>}
             </select>
-            <label className="file-link">
-              {checklistFile ? `✓ ${checklistFile.name}` : "Upload a checklist"}
-              <input hidden type="file" accept=".json" onChange={(e) => setChecklistFile(e.target.files?.[0] ?? null)} />
-            </label>
+            {checklistFile ? (
+              <div className="file-chosen">
+                <span>✓ {checklistFile.name}</span>
+                <button className="link" onClick={() => setChecklistFile(null)} aria-label="Remove uploaded checklist">
+                  ✕ Remove
+                </button>
+              </div>
+            ) : (
+              <label className="file-link">
+                Upload a checklist
+                <input hidden type="file" accept=".json" onChange={(e) => (setChecklistFile(e.target.files?.[0] ?? null), (e.target.value = ""))} />
+              </label>
+            )}
           </div>
 
           <div className="card">
