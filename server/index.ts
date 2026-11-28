@@ -16,6 +16,8 @@ import { runPipeline } from "./pipeline/run.js";
 import { Photo, Visit } from "./types.js";
 import { speak, transcribe } from "./voice.js";
 import { askText, briefing } from "./briefing.js";
+import { parseEmail } from "./email.js";
+import { dropLiveSession, LIVE_SPEAKER, liveAppend, liveCheck, liveSession, liveState, validSession } from "./live.js";
 import { cachedDrawing, f13Enabled, queueDrawing } from "./f13.js";
 
 const app = express();
@@ -53,6 +55,8 @@ app.use(visitOwnership);
 // Endpoints that trigger paid AI calls (Gemini / Gradium / Tavily) are rate limited per IP.
 const aiLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false });
 // A manual F13 retry (?retry=1) is a paid call: limited like the AI endpoints. Normal polling is not.
+// Live check: one short recording every few seconds while the consultant talks.
+const liveLimiter = rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: "draft-7", legacyHeaders: false });
 const drawRetryLimiter = rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false });
 const retryGuard = (req: express.Request, res: express.Response, next: express.NextFunction) =>
   req.query.retry === "1" ? drawRetryLimiter(req, res, next) : next();
@@ -402,6 +406,80 @@ app.post("/api/visits/:id/interview", aiLimiter, async (req, res) => {
   if (!added) return res.status(400).json({ error: "No answers to save." });
   runPipeline(v, { reextract: true });
   res.json({ ok: true, added });
+});
+
+/**
+ * Emails as a source: a pasted email or .eml file becomes conversation lines ("Email from …").
+ * Answers from it need a verbatim quote from the email, like any other conversation line.
+ */
+app.post("/api/visits/:id/email", aiLimiter, async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  if (v.status === "running") return res.status(409).json({ error: "The checklist is being updated. Try again when it is done." });
+  const raw = typeof req.body?.text === "string" ? req.body.text.slice(0, 200_000) : "";
+  const mail = parseEmail(raw);
+  if (!mail.paragraphs.length) return res.status(400).json({ error: "No email text found." });
+  const who = String(req.body?.from ?? "").trim() || mail.from;
+  const speaker = `Email from ${who ? who.replace(/[^\p{L}\p{N} .,'@-]/gu, "").slice(0, 60) : "the homeowner"}`;
+  let index = v.transcript.reduce((m, x) => Math.max(m, x.index), -1) + 1;
+  const time = new Date().toTimeString().slice(0, 8);
+  if (mail.subject) v.transcript.push({ index: index++, speaker, time, text: `Subject: ${mail.subject.slice(0, 300)}` });
+  for (const p of mail.paragraphs) v.transcript.push({ index: index++, speaker, time, text: p });
+  runPipeline(v, { reextract: true });
+  res.json({ ok: true, lines: mail.paragraphs.length + (mail.subject ? 1 : 0), from: who ?? null, subject: mail.subject ?? null });
+});
+
+/** Live check, step 1: one short recording → transcribed → checked against the checklist in the background. */
+app.post("/api/visits/:id/live/:session/audio", liveLimiter, express.raw({ type: ["audio/*", "application/octet-stream"], limit: "5mb" }), async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  if (!v.result) return res.status(409).json({ error: "The checklist is not filled yet." });
+  if (!process.env.GRADIUM_API_KEY) return res.status(503).json({ error: "Voice is not configured." });
+  const sid = String(req.params.session);
+  if (!validSession(sid)) return res.status(400).json({ error: "Invalid session" });
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "No audio received." });
+  const s = liveSession(v.id, sid, true)!;
+  try {
+    const text = await transcribe(req.body, "audio/wav", "en");
+    if (text && text.length > 1 && !liveAppend(s, text.slice(0, 2000))) return res.status(413).json({ error: "The live check is full. Add it to the visit and start a new one." });
+    if (text) void liveCheck(v, s);
+    res.json({ text, ...liveState(s) });
+  } catch (err) {
+    res.status(502).json({ error: (err as Error).message });
+  }
+});
+
+/** Live check: current transcript and checked suggestions (polled by the browser). */
+app.get("/api/visits/:id/live/:session", async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  const s = liveSession(v.id, String(req.params.session));
+  if (!s) return res.json({ segments: [], suggestions: [], checking: false, checkedUpTo: 0 });
+  res.json(liveState(s));
+});
+
+/** Live check, last step: the spoken lines join the conversation and the full pipeline validates them. */
+app.post("/api/visits/:id/live/:session/commit", aiLimiter, async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  if (v.status === "running") return res.status(409).json({ error: "The checklist is being updated. Try again when it is done." });
+  const sid = String(req.params.session);
+  const s = validSession(sid) ? liveSession(v.id, sid) : undefined;
+  if (!s?.segs.length) return res.status(400).json({ error: "Nothing was recorded." });
+  let index = v.transcript.reduce((m, x) => Math.max(m, x.index), -1) + 1;
+  const time = new Date().toTimeString().slice(0, 8);
+  for (const seg of s.segs) v.transcript.push({ index: index++, speaker: LIVE_SPEAKER, time, text: seg.text });
+  const added = s.segs.length;
+  dropLiveSession(v.id, sid);
+  runPipeline(v, { reextract: true });
+  res.json({ ok: true, added });
+});
+
+app.delete("/api/visits/:id/live/:session", async (req, res) => {
+  const v = await getVisit(visitId(req.params.id));
+  if (!v) return res.status(404).json({ error: "Not found" });
+  dropLiveSession(v.id, String(req.params.session));
+  res.json({ ok: true });
 });
 
 app.post("/api/visits/:id/voice", aiLimiter, express.raw({ type: ["audio/*", "application/octet-stream"], limit: "25mb" }), async (req, res) => {

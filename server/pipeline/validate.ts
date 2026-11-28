@@ -18,7 +18,7 @@ const KINDS = new Set(["missing", "conflict", "overlooked", "quality", "risk"]);
 
 /** Compare option texts ignoring case, spacing and dash style ("<5 m" = "< 5 m", "2–3" = "2-3"). */
 const canon = (s: string) => s.toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, "").trim();
-const matchOption = (opts: string[], v: unknown) => (typeof v === "string" ? opts.find((o) => canon(o) === canon(v)) : undefined);
+export const matchOption = (opts: string[], v: unknown) => (typeof v === "string" ? opts.find((o) => canon(o) === canon(v)) : undefined);
 
 const isEmpty = (v: unknown) =>
   v === null || v === undefined || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && v.length === 0);

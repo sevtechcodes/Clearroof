@@ -2,7 +2,7 @@ import "./Report.css";
 import { useEffect, useMemo, useState } from "react";
 import { blockName, sectionName } from "./sectionNames";
 import { api, Evidence, Item, ItemResult, Visit } from "./api";
-import { humanize, photoName } from "./VisitView";
+import { humanize, lineLabel, photoName } from "./VisitView";
 import { sectionStatus } from "./ZonePanel";
 
 type R = ItemResult & { ask?: string; hidden?: boolean };
@@ -57,7 +57,7 @@ export default function Report({ id }: { id: string }) {
   const asks = live.filter((i) => results[i.id].ask && results[i.id].status === "missing");
   const H = (t: string) => humanize(v, t);
   const evidence = (e: Evidence) =>
-    e.type === "transcript" ? `line ${e.segment}: “${e.quote}”` : e.type === "photo" ? photoName(v, e.file) : "Confirmed by the consultant";
+    e.type === "transcript" ? `${lineLabel(v, e.segment)}: “${e.quote}”` : e.type === "photo" ? photoName(v, e.file) : "Confirmed by the consultant";
   const created = v.createdAt ? new Date(v.createdAt) : null;
 
   return (

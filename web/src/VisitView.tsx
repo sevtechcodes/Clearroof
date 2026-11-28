@@ -14,6 +14,7 @@ import { houseRoutes } from "./houseRoutes";
 import { houseFacts } from "./houseFacts";
 import { buildFollowUp, FollowUpDialog } from "./FollowUp";
 import { AddPhotoButton } from "./PhotoLibrary";
+import { EmailButton, LiveCheckButton } from "./MoreSources";
 
 const STATUS_LABEL: Record<Status, string> = {
   filled: "Answered",
@@ -40,6 +41,12 @@ export function photoName(v: Visit, file: string): string {
   const cat = v.triage[file]?.category;
   return `Photo ${i + 1}${cat && cat !== "error" && cat !== "other" ? ` · ${cat.replace(/_/g, " ")}` : ""}`;
 }
+/** "line 12", or "✉ email" when the quoted line came from an email added to the visit. */
+export function lineLabel(v: Visit, segment: number): string {
+  const s = v.transcript.find((x) => x.index === segment);
+  return s?.speaker.startsWith("Email") ? "✉ email" : `line ${segment}`;
+}
+
 /** Replace photo file names in AI text with readable names. */
 export function humanize(v: Visit, text: string): string {
   let out = text;
@@ -386,8 +393,10 @@ export default function VisitView({ id }: { id: string }) {
                     }
                   }}
                 />
+                  <LiveCheckButton visitId={id} disabled={running} onSaved={(p) => act(p)} />
+                  <EmailButton visitId={id} disabled={running} onSaved={(p) => act(p)} />
                 </div>
-                <div className="ov-hint">The checklist updates automatically after every photo, voice note or answer.</div>
+                <div className="ov-hint">The checklist updates automatically after every photo, voice note, email or answer.</div>
               </div>
               <div className="ov-step">
                 <div className="ov-step-label"><span>2</span> Share</div>
@@ -686,7 +695,7 @@ function ItemRow(props: {
             <div className="vs-h">💬 Homeowner said</div>
             {quotes.length ? quotes.map((e, i) => (
               <button key={i} className="vs-ev quote" onClick={() => props.onEvidence(e)}>
-                <span className="seg">line {e.segment}</span> “{e.quote}”
+                <span className="seg">{lineLabel(visit, e.segment)}</span> “{e.quote}”
               </button>
             )) : <span className="muted sm">Nothing said</span>}
           </div>
@@ -725,7 +734,7 @@ function ItemRow(props: {
               </button>
             ) : e.type === "transcript" ? (
               <button key={i} className="ev quote" onClick={() => props.onEvidence(e)}>
-                <span className="seg">line {e.segment}</span> “{e.quote}”
+                <span className="seg">{lineLabel(visit, e.segment)}</span> “{e.quote}”
               </button>
             ) : (
               <span key={i} className="ev human">✓ Confirmed by you</span>
@@ -783,7 +792,7 @@ function Flags({ flags, visit, onEvidence }: { flags: Flag[]; visit: Visit; onEv
                     <img src={api.photoUrl(visit.id, e.file)} alt="" /> {photoName(visit, e.file)}
                   </button>
                 ) : e.type === "transcript" ? (
-                  <button key={j} className="ev quote" onClick={() => onEvidence(e)}>line {e.segment}</button>
+                  <button key={j} className="ev quote" onClick={() => onEvidence(e)}>{lineLabel(visit, e.segment)}</button>
                 ) : null,
               )}
             </div>

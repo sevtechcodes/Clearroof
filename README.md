@@ -71,6 +71,8 @@ These surface later, as a **second visit** or a surprise on **installation day**
 - **Conflicts side by side.** "📷 Photos show" next to "💬 Homeowner said". One click on the right option resolves it.
 - **Human in the loop.** Answer options are clickable chips. A correction is applied **instantly** (no AI call) and never changes other answers. Changed items flash, and a message summarises what changed.
 - **Ask the homeowner.** Every unanswered question comes with the question to ask, ready to copy. The **"Fill the gaps"** list collects the photos to take, questions to ask and answers to confirm, with a ready-made email to the homeowner.
+- **Live check.** Talk on site: every few seconds ClearRoof transcribes what you said (Gradium) and shows which checklist questions it heard answered, with the exact words, marked "new", "same as checklist" or "differs". A suggestion appears only if its quote really is in what was said and its answer is one of the item's options. Nothing is saved until "Add to the visit", which runs the full pipeline.
+- **Emails as a source.** Paste the homeowner's reply or open an `.eml`/`.txt` file. Quoted earlier messages and the signature are dropped; the rest joins the conversation as *"Email from …"*, so answers from it need a verbatim quote from the email, and evidence shows "✉ email".
 - **Ask by voice.** ClearRoof reads the open questions aloud one by one (Gradium text-to-speech), the homeowner answers, and the answer is transcribed (Gradium speech-to-text). The answers are added to the conversation and the checklist updates, quoting the spoken words as evidence.
 - **Ready to sign.** Each section shows Reonic's completion rule ("3/4 required answered" or "✓ Ready for your signature"). The AI never signs.
 - **Why this matters.** Critical findings come with the rule behind them and sources (via Tavily), e.g. *"PV mounting on asbestos cement roofs is not permitted under TRGS 519."*
@@ -356,6 +358,11 @@ All endpoints are JSON unless noted. When sign-in is on, every endpoint except `
 | `GET` | `/api/visits/:id/photos/:file` | A photo of the visit |
 | `POST` | `/api/visits/:id/photos` | Add photos; only new ones are analysed |
 | `PATCH` | `/api/visits/:id/items/:itemId` | Correct an item: `{ value }`, or `{ clear: true }` to undo. Instant re-validation |
+| `POST` | `/api/visits/:id/email` | Email as a source: `{ text }` (pasted text or a raw `.eml`). Headers, quoted-printable/base64 parts, quoted replies and signatures are handled; the paragraphs join the conversation as "Email from …", then the pipeline re-runs |
+| `POST` | `/api/visits/:id/live/:session/audio` | Live check: one short WAV recording → Gradium transcript → checked against the checklist in the background. Returns the session state |
+| `GET` | `/api/visits/:id/live/:session` | Live check state: what was heard, and suggestions that passed the quote and option checks (`new` / `confirms` / `differs`) |
+| `POST` | `/api/visits/:id/live/:session/commit` | Adds the live lines to the conversation and runs the full pipeline |
+| `DELETE` | `/api/visits/:id/live/:session` | Discards a live check |
 | `POST` | `/api/visits/:id/voice` | Voice note: WAV audio → Gradium transcript → added to the conversation → pipeline re-runs |
 | `POST` | `/api/visits/:id/speak` | Gradium text-to-speech, returns `audio/wav`. `{ mode: "ask", itemIds: [id], n, total }` reads one open question ("Question 1 of 3. …"); without `mode`, a short spoken summary of what is still open. The server composes the text from the visit; the client cannot send its own. The text is also in the `X-Briefing-Text` header |
 | `POST` | `/api/visits/:id/listen` | Voice interview: WAV answer → `{ text }`. Transcribes only, stores nothing, so the answer can be checked first |
@@ -392,6 +399,8 @@ server/
   conversations.ts      Saved conversations (recordings, uploads, pasted text)
   gemini.ts             Gemini client: JSON calls, retries, timeout, concurrency pool
   voice.ts              Gradium speech-to-text and text-to-speech
+  email.ts              Emails as a source: .eml/plain-text parsing, quoted replies and signatures removed
+  live.ts               Live check: short recordings checked against the checklist, quotes verified
   briefing.ts           What ClearRoof says aloud: one open question, or a summary of what is open
   f13.ts                F13 vector drawings of photos (queue, cache, SVG sanitising)
   store.ts              Visits on disk + Cloud Storage mirror, summaries for "My visits"
@@ -413,6 +422,8 @@ web/src/
   HouseMap.tsx          The same house as a 2D front view; zone mapping
   houseFacts.ts         What both house views draw from (asbestos, old meter, tank, …)
   FollowUp.tsx          "Fill the gaps": what to ask, photograph or confirm, and the homeowner email
+  MoreSources.tsx       "Add email" and "Live check" dialogs
+  PhotoLibrary.tsx      Ready-made photo library and the "Add photo" menu
   VoiceInterview.tsx    Voice interview: asks the open questions aloud, records and transcribes answers
   sectionNames.ts       Short section names; houseRoutes.ts, RouteLegend.tsx: install routes on the house
   Drawing.tsx           F13 drawing viewer (photo / compare / drawing)

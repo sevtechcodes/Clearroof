@@ -106,6 +106,25 @@ export interface VisitSummary {
   critical: number;
 }
 
+export interface LiveSuggestion {
+  itemId: string;
+  label: string;
+  block: string;
+  segment_name: string;
+  value: unknown;
+  quote: string;
+  segment: number;
+  kind: "new" | "confirms" | "differs";
+  current?: unknown;
+}
+export interface LiveState {
+  segments: { index: number; text: string }[];
+  suggestions: LiveSuggestion[];
+  checking: boolean;
+  checkedUpTo: number;
+  error?: string;
+}
+
 export const api = {
   visits: () => fetch("/api/visits").then((r) => j<VisitSummary[]>(r)),
   renameVisit: (id: string, name: string) =>
@@ -134,6 +153,15 @@ export const api = {
   deleteConversation: (name: string) => fetch(`/api/conversations/${encodeURIComponent(name)}`, { method: "DELETE" }).then((r) => j(r)),
   features: () => fetch("/api/features").then((r) => j<{ voice: boolean; research: boolean; model: string }>(r)),
   rerun: (id: string) => fetch(`/api/visits/${id}/rerun`, { method: "POST" }).then((r) => j(r)),
+  addEmail: (id: string, text: string) =>
+    fetch(`/api/visits/${id}/email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }).then((r) =>
+      j<{ lines: number; from: string | null; subject: string | null }>(r),
+    ),
+  liveAudio: (id: string, session: string, wav: Blob) =>
+    fetch(`/api/visits/${id}/live/${session}/audio`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: wav }).then((r) => j<LiveState & { text: string }>(r)),
+  liveState: (id: string, session: string) => fetch(`/api/visits/${id}/live/${session}`).then((r) => j<LiveState>(r)),
+  liveCommit: (id: string, session: string) => fetch(`/api/visits/${id}/live/${session}/commit`, { method: "POST" }).then((r) => j<{ added: number }>(r)),
+  liveDiscard: (id: string, session: string) => fetch(`/api/visits/${id}/live/${session}`, { method: "DELETE" }).then((r) => j(r)),
   drawing: (id: string, file: string, retry = false) =>
     fetch(`/api/visits/${id}/drawings/${encodeURIComponent(file)}${retry ? "?retry=1" : ""}`).then((r) => j<DrawingInfo>(r)),
   photoUrl: (id: string, file: string) => `/api/visits/${id}/photos/${encodeURIComponent(file)}`,
