@@ -68,8 +68,21 @@ async function samples() {
   };
 }
 
+/**
+ * A single path segment we are willing to serve: letters, digits, "_", "-", "." only,
+ * never "..", never a slash. Returns null for anything else.
+ */
+const safeSegment = (raw: unknown): string | null => {
+  const s = String(raw ?? "");
+  if (!/^[\w][\w.-]{0,127}$/.test(s) || s.includes("..")) return null;
+  return path.basename(s);
+};
+
+/** Resolve a path inside data/ from untrusted input: every segment is validated, result must stay inside data/. */
 const safeData = (rel: string) => {
-  const p = path.resolve(DATA_DIR, rel);
+  const parts = String(rel).split("/").map(safeSegment);
+  if (!parts.length || parts.some((x) => x === null)) throw new Error("Invalid path");
+  const p = path.join(DATA_DIR, ...(parts as string[]));
   if (!p.startsWith(DATA_DIR + path.sep)) throw new Error("Invalid path");
   return p;
 };
@@ -77,13 +90,10 @@ const safeData = (rel: string) => {
 app.get("/api/samples", async (_req, res) => res.json(await samples()));
 app.get("/api/data/*splat", (req, res) => {
   const splat = (req.params as { splat: string[] | string }).splat;
-  const rel = Array.isArray(splat) ? splat.join("/") : splat;
+  const parts = (Array.isArray(splat) ? splat : String(splat).split("/")).map(safeSegment);
+  if (!parts.length || parts.some((x) => x === null)) return res.status(400).end();
+  const rel = (parts as string[]).join("/");
   if (!IMG_EXT.test(rel)) return res.status(404).end();
-  try {
-    safeData(rel); // rejects anything outside data/
-  } catch {
-    return res.status(400).end();
-  }
   res.sendFile(rel, { root: DATA_DIR, dotfiles: "deny" });
 });
 
@@ -184,10 +194,11 @@ app.get("/api/visits/:id", async (req, res) => {
 });
 
 app.get("/api/visits/:id/photos/:file", async (req, res) => {
+  const file = safeSegment(req.params.file);
+  if (!file) return res.status(400).end();
   const v = await getVisit(visitId(req.params.id));
-  const p = v?.photos.find((x) => x.file === req.params.file);
-  if (!p) return res.status(404).end();
-  res.sendFile(p.file, { root: path.join(visitDir(v!.id), "photos"), dotfiles: "deny" });
+  if (!v || !v.photos.some((x) => x.file === file)) return res.status(404).end();
+  res.sendFile(file, { root: path.join(visitDir(v.id), "photos"), dotfiles: "deny" });
 });
 
 /** Add photos to an existing visit: only the new photos are triaged, then re-fill. */
