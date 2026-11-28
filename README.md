@@ -463,7 +463,7 @@ Full report, including each Aikido finding, the fix and how we verified it: **[d
 
 - **Speed.** A full Reonic visit (78 items, a 30-minute conversation) takes about 55 seconds, because checklist sections are extracted and cross-checked in parallel (it was ~2½ minutes as one call). Corrections afterwards are instant, because they re-validate without calling the AI again.
 - **LLM variance.** Borderline items can change between `conflict` and `to check` from run to run.
-- **Voice** is turn by turn: each answer is transcribed after it is recorded (Gradium REST), not streamed live yet. On iPhone, Safari may block the spoken question until the page has played audio once.
+- **Voice** is turn by turn: each answer is transcribed after it is recorded (Gradium REST), not streamed live yet.
 - **Rate limits are per IP address**, not per person. Everyone on a shared Wi-Fi shares one limit.
 - **Synthetic test photos.** Our test photos are AI-generated, so photos within one case are not always fully consistent. Reonic's example photos and transcripts are not from the same houses, so combining them produces conflicts that would not occur on a real visit.
 - **Sign-in** is "Sign in with Google" with per-person visits. Any Google account can sign in unless `ALLOWED_EMAILS` is set; a production version would add installer organisations and roles.
