@@ -51,6 +51,8 @@ const safeHost = (u: string) => {
     return null;
   }
 };
+/** Checklist block names as shown to people: Reonic's "PV" reads "Solar (PV)". */
+const blockName = (b: string) => b.replace(/\bPV\b/g, "Solar (PV)");
 const ATTENTION: Status[] = ["conflict", "needs_human", "missing"];
 
 type Filter = "all" | "attention" | Status;
@@ -423,7 +425,7 @@ export default function VisitView({ id }: { id: string }) {
               const showBlock = gi === 0 || groups[gi - 1].block !== g.block;
               return (
                 <div key={g.key}>
-                  {showBlock && <div className="ol-block">{g.block}</div>}
+                  {showBlock && <div className="ol-block">{blockName(g.block)}</div>}
                   <a className="ol-seg" href={`#seg-${gi}`}>
                     <span>{g.segment.replace(`${g.block}: `, "")}</span>
                     <span className="dots">
@@ -442,7 +444,7 @@ export default function VisitView({ id }: { id: string }) {
               const showBlock = gi === 0 || groups[gi - 1].block !== g.block;
               return (
                 <div key={g.key} id={`seg-${gi}`} className="seg-wrap">
-                  {showBlock && g.block && <h2 className="block">{g.block}</h2>}
+                  {showBlock && g.block && <h2 className="block">{blockName(g.block)}</h2>}
                   <div className="segment">
                     {g.segment && g.segment !== g.block && (
                       <div className="seg-head">

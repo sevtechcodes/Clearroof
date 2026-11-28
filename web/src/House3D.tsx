@@ -96,7 +96,7 @@ const W = 10, D = 8, FL = 2.8, BASE = -2.6, EAVE = 5.6, RIDGE = 8.6, OVER = 0.6;
 function spots(f: Facts): Spot[] {
   const s: Spot[] = [
     { key: "roof", zone: "roof", label: "Roof", icon: "☀", at: [-2.8, 8.0, 1.2], upper: true },
-    { key: "pv", zone: "roof", label: "Planned PV", icon: "▦", at: [1.8, 7.4, 2.4], planned: true, upper: true },
+    { key: "pv", zone: "roof", label: "Planned solar (PV)", icon: "▦", at: [1.8, 7.4, 2.4], planned: true, upper: true },
     { key: "meter", zone: "meter", label: f.oldMeter ? "Meter · wooden board" : "Meter cabinet", icon: "⚡", at: [-3.8, -0.2, -3.7] },
     { key: "inverter", zone: "meter", label: "Inverter", icon: "∿", at: [-2.0, -1.8, -3.7], planned: true, minor: true },
     { key: "boiler", zone: "heating", label: f.combi ? "Combi boiler" : "Boiler", icon: "🔥", at: [2.8, -0.6, -3.6] },
@@ -659,7 +659,7 @@ export default function House3D(props: {
             onClick={() => onZone?.(active === sp.zone ? null : sp.zone)}
           >
             <span className="ic" style={{ background: STATUS_COLOR[st] }}>{sp.icon}</span>
-            {sp.key === "roof" ? (roofKind === "clear" ? "Roof · choose material" : `Roof · ${ROOF_LOOK[roofKind].name}`) : sp.key === "pv" && pvBlocked ? "PV blocked by asbestos" : sp.label}
+            {sp.key === "roof" ? (roofKind === "clear" ? "Roof · choose material" : `Roof · ${ROOF_LOOK[roofKind].name}`) : sp.key === "pv" && pvBlocked ? "Solar (PV) blocked by asbestos" : sp.label}
             {open[sp.zone] > 0 && (sp.key === list.find((x) => x.zone === sp.zone)?.key) && <b className="cnt" style={{ background: STATUS_COLOR[st] }}>{open[sp.zone]}</b>}
           </button>
         );
