@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { Zone, ZONES, zoneOfItem, zoneOfPhoto, zoneStatus } from "./HouseMap";
+import { FRONT_WINDOWS, Zone, ZONES, zoneOfItem, zoneOfPhoto, zoneStatus } from "./HouseMap";
 import { api, Visit } from "./api";
 
 /**
@@ -283,9 +283,28 @@ function buildScene(f: Facts, status: Record<Zone, string>, list: Spot[]): Built
   body.position.set(0, EAVE / 2, 0);
   upper.add(body, outline(body, "#ffffff", 0.55));
   for (const y of [0, FL]) upper.add(box(W - 0.1, 0.18, D - 0.1, mat("#d9cdb6", { transparent: true, opacity: 0.45, depthWrite: false }), 0, y, 0));
-  // windows and door on the street side
+  // Windows on every side (the street side matches the 2D front view), door in the middle of the street side.
   const glass = mat("#9cc4ff", { transparent: true, opacity: 0.55, emissive: "#29407a", emissiveIntensity: 0.4 });
-  for (const [x, y] of [[-3, 1.5], [3, 1.5], [-3, 4.2], [0, 4.2], [3, 4.2]]) upper.add(box(1.3, 1.2, 0.08, glass, x, y, D / 2 + 0.02));
+  const frame = mat("#ffffff");
+  const sill = mat("#c9ccd2");
+  /** One window facing out of the wall: frame, glass, glazing bars and a sill. yaw turns it to its wall. */
+  const addWindow = (x: number, y: number, z: number, yaw: number, w: number, h: number) => {
+    const g = new THREE.Group();
+    g.add(box(w + 0.16, h + 0.16, 0.06, frame, 0, 0, 0.02));
+    g.add(box(w, h, 0.08, glass, 0, 0, 0.05));
+    g.add(box(0.06, h, 0.1, frame, 0, 0, 0.07));
+    g.add(box(w, 0.06, 0.1, frame, 0, h * 0.18, 0.07));
+    g.add(box(w + 0.3, 0.08, 0.22, sill, 0, -h / 2 - 0.1, 0.1));
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    upper.add(g);
+  };
+  for (const [x, y, w, h] of FRONT_WINDOWS) addWindow(x, y, D / 2, 0, w, h); // street side
+  for (const y of [1.5, 4.2]) {
+    for (const x of [-3, 3]) addWindow(x, y, -D / 2, Math.PI, 1.3, 1.2); // garden side: 2 per floor
+    addWindow(W / 2, y, 0, Math.PI / 2, 1.1, 1.2); // gable ends: 1 per floor
+    addWindow(-W / 2, y, 0, -Math.PI / 2, 1.1, 1.2);
+  }
   upper.add(box(1.1, 2.1, 0.1, mat("#6b4a2f"), 0, 1.05, D / 2 + 0.03));
 
   // Gable roof (ridge along x). Starts clear; its material is set from the checklist answer.

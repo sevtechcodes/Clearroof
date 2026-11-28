@@ -23,6 +23,11 @@ export const ZONES: Record<Zone, { label: string; icon: string; x: number; y: nu
  * slope, basement installations and the heat pump with its clearance ring at the same positions.
  */
 const SCALE = 28;
+/** Street-side windows [x, y (centre), width, height] in metres. Shared by the 2D front view and the 3D house. */
+export const FRONT_WINDOWS: [number, number, number, number][] = [
+  [-3, 1.5, 1.3, 1.2], [3, 1.5, 1.3, 1.2],
+  [-3, 4.2, 1.3, 1.2], [0, 4.2, 1.3, 1.2], [3, 4.2, 1.3, 1.2],
+];
 const px = (m: number) => 300 + m * SCALE;
 const py = (m: number) => 290 - m * SCALE;
 
@@ -174,10 +179,20 @@ export default function HouseMap(props: {
       {/* house body: two floors */}
       <rect x={px(-5)} y={py(5.6)} width={10 * SCALE} height={5.6 * SCALE} fill="#efe4cf" stroke="#b9a684" strokeWidth="2" />
       <line x1={px(-5)} y1={py(2.8)} x2={px(5)} y2={py(2.8)} stroke="#d8c9ad" strokeWidth="1.5" />
-      {/* windows: 2 on the ground floor, 3 upstairs (same as 3D) */}
-      {[[-3, 1.5], [3, 1.5], [-3, 4.2], [0, 4.2], [3, 4.2]].map(([x, y], i) => (
-        <rect key={i} x={px(x) - 18} y={py(y) - 17} width="36" height="34" rx="3" className="win" />
-      ))}
+      {/* windows: 2 on the ground floor, 3 upstairs, same as the street side of the 3D house */}
+      {FRONT_WINDOWS.map(([x, y, w, h], i) => {
+        const ww = w * SCALE, hh = h * SCALE, l = px(x) - ww / 2, t = py(y) - hh / 2;
+        return (
+          <g key={i} className="win-g">
+            <rect x={l - 2.5} y={t - 2.5} width={ww + 5} height={hh + 5} rx="1.5" className="win-frame" />
+            <rect x={l} y={t} width={ww} height={hh} className="win" />
+            <path d={`M${l} ${t} l${ww * 0.45} 0 l${-ww * 0.45} ${hh * 0.45} z`} className="win-shine" />
+            <line x1={px(x)} y1={t} x2={px(x)} y2={t + hh} className="win-bar" />
+            <line x1={l} y1={t + hh * 0.32} x2={l + ww} y2={t + hh * 0.32} className="win-bar" />
+            <rect x={l - 5} y={t + hh + 2} width={ww + 10} height="3.5" rx="1" className="win-sill" />
+          </g>
+        );
+      })}
       {/* door in the middle */}
       <rect x={px(0) - 15.5} y={py(2.1)} width="31" height={2.1 * SCALE} rx="2" fill="#7a5235" stroke="#5a3a24" />
 

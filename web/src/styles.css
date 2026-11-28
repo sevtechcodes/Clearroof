@@ -315,7 +315,11 @@ mark { background: #ffe58a; border-radius: 3px; padding: 0 2px; }
 .ov-col .critical { margin-top: 0; flex: 1; }
 .house { width: 100%; height: auto; display: block; }
 .house .h-lbl { fill: #e7dccb; font-size: 9px; letter-spacing: 0.2em; font-weight: 700; }
-.house .win { fill: #bfe0f5; stroke: #8a7a5c; stroke-width: 2; }
+.house .win { fill: #bfe0f5; stroke: #8a7a5c; stroke-width: 1; }
+.house .win-frame { fill: #ffffff; stroke: #b9a684; stroke-width: 1; }
+.house .win-shine { fill: #ffffff; opacity: 0.45; }
+.house .win-bar { stroke: #ffffff; stroke-width: 2; }
+.house .win-sill { fill: #c9ccd2; stroke: #9aa0a6; stroke-width: 0.6; }
 .house .z-lbl { fill: #dfe3ff; font-size: 10.5px; font-weight: 600; paint-order: stroke; stroke: #0b1240; stroke-width: 3px; }
 .house .cnt { fill: #0b1240; font-size: 10px; font-weight: 800; }
 .house .pv polygon { fill: #0e1a4f; stroke: var(--sun); stroke-width: 1; opacity: 0.9; }
