@@ -85,7 +85,7 @@ These surface later, as a **second visit** or a surprise on **installation day**
 The five-minute demo Reonic asked for, step by step:
 
 1. **A visit happens.** Sign in, then start a demo visit (e.g. *Reonic visit 2 · oil heating & solar thermal*, or *Asbestos roof & old meter cabinet* with photos), or create a new visit with your own photos and conversation.
-2. **The checklist fills itself.** A five-step tracker runs while the photos fly into the house. On the photo case this takes about 40 seconds; a full Reonic conversation takes 2–3 minutes.
+2. **The checklist fills itself.** A five-step tracker runs while the photos fly into the house. On the photo case this takes about 40 seconds; a full Reonic visit with a 30-minute conversation under a minute.
 3. **Gaps and conflicts.** ClearRoof flags:
    - the **asbestos roof**: corrugated fibre cement from 1978, with the TRGS 519 rule behind it
    - the **old meter cabinet** the homeowner calls "fine": photo and quote side by side
