@@ -39,19 +39,21 @@ export async function research(v: Visit, flags: Flag[], log: (m: string) => void
     .filter((t): t is { f: Flag; q: string } => !!t.q)
     .slice(0, MAX_LOOKUPS);
 
+  // One search per distinct question, even if several flags share it.
+  const queries = [...new Set(targets.map((t) => t.q))].filter((q) => !v.research![q]);
   await Promise.all(
-    targets.map(async ({ f, q }) => {
+    queries.map(async (q) => {
       try {
-        if (!v.research![q]) {
-          const r = await tavily(q);
-          if (r) v.research![q] = r;
-          log(`looked up: ${q}`);
-        }
-        const r = v.research![q];
-        if (r) Object.assign(f, { lookup: q, why: r.why, sources: r.sources });
+        const r = await tavily(q);
+        if (r) v.research![q] = r;
+        log(`looked up: ${q}`);
       } catch (err) {
         log(`lookup failed (${(err as Error).message}): ${q}`);
       }
     }),
   );
+  for (const { f, q } of targets) {
+    const r = v.research![q];
+    if (r) Object.assign(f, { lookup: q, why: r.why, sources: r.sources });
+  }
 }
