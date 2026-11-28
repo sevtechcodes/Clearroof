@@ -38,7 +38,7 @@ const pickChecklists = (all: string[]) => {
 };
 const pickTranscripts = (all: string[]) => all.filter((t) => !/reonic\/cases\//.test(t));
 
-export default function Setup({ onCreated }: { onCreated: (id: string) => void }) {
+export default function Setup({ onCreated, mode = "visits" }: { onCreated: (id: string) => void; mode?: "visits" | "new" }) {
   const [samples, setSamples] = useState<Samples | null>(null);
   const [checklist, setChecklist] = useState("");
   const [checklistFile, setChecklistFile] = useState<File | null>(null);
@@ -202,6 +202,8 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
 
   return (
     <main className="setup">
+      {mode === "visits" && (
+      <>
       <section className="hero setup-hero">
         <div>
           <div className="eyebrow">ClearRoof · Site Visit Copilot for Reonic</div>
@@ -218,7 +220,6 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
         <HouseMap />
       </section>
 
-      {error && <div className="alert">{error}</div>}
 
       {!!mine?.length && (
         <section className="cases mine">
@@ -288,7 +289,12 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
           </div>
         </section>
       )}
+      </>
+      )}
 
+      {error && <div className="alert">{error}</div>}
+
+      {mode === "new" && (
       <section className="custom">
         <h2>New visit</h2>
         <label className="visit-name">
@@ -447,6 +453,7 @@ export default function Setup({ onCreated }: { onCreated: (id: string) => void }
           </button>
         </div>
       </section>
+      )}
     </main>
   );
 }

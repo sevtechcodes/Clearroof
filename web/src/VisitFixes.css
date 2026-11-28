@@ -125,3 +125,9 @@ svg.house text.z-lbl { fill: #10203f; stroke: rgba(255, 255, 255, 0.92); stroke-
 .ov-hint { font-size: 12.5px; color: var(--muted, #667085); }
 .ov-rerun { align-self: flex-start; padding: 0; font-size: 13px; color: var(--muted, #667085); }
 .ov-rerun:hover:not(:disabled) { color: var(--ink, #1d2433); }
+/* Top bar: All visits / + New visit always available */
+.topnav { display: flex; gap: 8px; }
+.topbar .topnav .btn.ghost.on { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.7); }
+@media (max-width: 640px) { .topnav .btn { padding: 6px 10px; font-size: 13px; } }
+.setup .custom > h2 { font-size: 24px; text-transform: none; letter-spacing: -0.01em; color: var(--ink, #0d1530); margin: 0 0 14px; }
+.mine-body { min-width: 0; } .mine-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
