@@ -113,7 +113,7 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
 
         <div className="auth-visual">
           <div className="auth-house">
-            <HouseMap />
+            <HouseMap glassRoof />
           </div>
           <LiveChecklist />
         </div>

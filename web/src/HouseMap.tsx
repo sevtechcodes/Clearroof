@@ -92,8 +92,10 @@ export default function HouseMap(props: {
   onZone?: (z: Zone | null) => void;
   live?: boolean;
   onPhoto?: (f: string) => void;
+  /** Sign-in page: a see-through glass roof with the attic visible ("ClearRoof"). */
+  glassRoof?: boolean;
 }) {
-  const { visit: v, active, onZone, live, onPhoto } = props;
+  const { visit: v, active, onZone, live, onPhoto, glassRoof } = props;
   const results = v?.result?.items ?? {};
   const items = v?.checklist.items ?? [];
   // Same facts as the 3D view: asbestos, old meter, tank / combi, battery, existing PV.
@@ -132,6 +134,15 @@ export default function HouseMap(props: {
           <feGaussianBlur stdDeviation="6" result="b" />
           <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
+        <linearGradient id="glassRoof" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#e6fbff" stopOpacity="0.4" />
+          <stop offset="0.5" stopColor="#9fe3f5" stopOpacity="0.18" />
+          <stop offset="1" stopColor="#5cc4e6" stopOpacity="0.3" />
+        </linearGradient>
+        <radialGradient id="atticLight" cx="0.5" cy="0.75" r="0.6">
+          <stop offset="0" stopColor="#ffd77a" stopOpacity="1" />
+          <stop offset="1" stopColor="#e9b04d" stopOpacity="0.55" />
+        </radialGradient>
         <pattern id="tiles" width="12" height="8" patternUnits="userSpaceOnUse">
           <path d="M0 8 Q6 0 12 8" fill="none" stroke="#7a2e1c" strokeWidth="1.2" />
         </pattern>
@@ -201,16 +212,40 @@ export default function HouseMap(props: {
       <rect x={px(0) - 15.5} y={py(2.1)} width="31" height={2.1 * SCALE} rx="2" fill="#7a5235" stroke="#5a3a24" />
 
       {/* roof: the front slope of a gable roof whose ridge runs left-right */}
-      <polygon
-        points={`${px(-5.6)},${py(5.6) + 3} ${px(5.6)},${py(5.6) + 3} ${px(5.25)},${py(8.6)} ${px(-5.25)},${py(8.6)}`}
-        fill={f.asbestos ? "#9aa0a6" : "#b5492d"}
-        stroke={f.asbestos ? "#6b7178" : "#7a2e1c"}
-        strokeWidth="2"
-      />
-      <polygon points={`${px(-5.6)},${py(5.6) + 3} ${px(5.6)},${py(5.6) + 3} ${px(5.25)},${py(8.6)} ${px(-5.25)},${py(8.6)}`} fill="url(#tiles)" opacity="0.6" />
-      <line x1={px(-5.25)} y1={py(8.6)} x2={px(5.25)} y2={py(8.6)} stroke={f.asbestos ? "#5f656b" : "#6e2818"} strokeWidth="4" strokeLinecap="round" />
+      {glassRoof ? (
+        <g className="glass-roof">
+          {/* the attic seen through the glass: warm light, rafters, a ceiling beam */}
+          <polygon points={`${px(-5.6)},${py(5.6) + 3} ${px(5.6)},${py(5.6) + 3} ${px(5.25)},${py(8.6)} ${px(-5.25)},${py(8.6)}`} fill="url(#atticLight)" />
+          {[-4.5, -3, -1.5, 0, 1.5, 3, 4.5].map((x) => (
+            <line key={x} x1={px(x * 1.04)} y1={py(5.6) + 3} x2={px(x * 0.97)} y2={py(8.6)} stroke="#9a6a36" strokeWidth="5" opacity="0.95" />
+          ))}
+          <line x1={px(-5.4)} y1={py(6.7)} x2={px(5.4)} y2={py(6.7)} stroke="#7d5229" strokeWidth="6" opacity="0.9" />
+          {/* the glass */}
+          <polygon
+            points={`${px(-5.6)},${py(5.6) + 3} ${px(5.6)},${py(5.6) + 3} ${px(5.25)},${py(8.6)} ${px(-5.25)},${py(8.6)}`}
+            fill="url(#glassRoof)"
+            stroke="#e9fbff"
+            strokeWidth="2.5"
+          />
+          {[-4.2, -1.2, 1.8].map((x) => (
+            <line key={x} x1={px(x)} y1={py(5.6)} x2={px(x + 1.6)} y2={py(8.5)} stroke="#ffffff" strokeWidth="5" opacity="0.35" strokeLinecap="round" />
+          ))}
+          <line x1={px(-5.25)} y1={py(8.6)} x2={px(5.25)} y2={py(8.6)} stroke="#d9f6ff" strokeWidth="4" strokeLinecap="round" />
+        </g>
+      ) : (
+        <>
+          <polygon
+            points={`${px(-5.6)},${py(5.6) + 3} ${px(5.6)},${py(5.6) + 3} ${px(5.25)},${py(8.6)} ${px(-5.25)},${py(8.6)}`}
+            fill={f.asbestos ? "#9aa0a6" : "#b5492d"}
+            stroke={f.asbestos ? "#6b7178" : "#7a2e1c"}
+            strokeWidth="2"
+          />
+          <polygon points={`${px(-5.6)},${py(5.6) + 3} ${px(5.6)},${py(5.6) + 3} ${px(5.25)},${py(8.6)} ${px(-5.25)},${py(8.6)}`} fill="url(#tiles)" opacity="0.6" />
+          <line x1={px(-5.25)} y1={py(8.6)} x2={px(5.25)} y2={py(8.6)} stroke={f.asbestos ? "#5f656b" : "#6e2818"} strokeWidth="4" strokeLinecap="round" />
+        </>
+      )}
       {/* 6 x 2 solar panels on the front slope, red when asbestos blocks mounting */}
-      <g className={"pv" + (f.asbestos ? " blocked" : "")}>
+      <g className={"pv" + (f.asbestos ? " blocked" : "")} opacity={glassRoof ? 0.8 : 1}>
         {[0, 1, 2, 3, 4, 5].flatMap((c) =>
           [0, 1].map((r) => (
             <rect key={`${c}-${r}`} x={px(-1.6 + c * 1.15) - 14.5} y={r ? 93 : 64} width="29" height="27" rx="1.5" fill={f.asbestos ? "#c2414f" : "#14214f"} opacity={f.asbestos ? 0.55 : 0.95} stroke={f.asbestos ? "#ffb3bc" : "#9fb4ff"} strokeWidth="0.8" />
