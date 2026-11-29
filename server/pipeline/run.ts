@@ -7,6 +7,7 @@ import { research } from "./research.js";
 import { Visit } from "../types.js";
 import { saveVisit } from "../store.js";
 import { queueAllDrawings, refreshRisky } from "../f13.js";
+import { checkSameHouse, sameHouseFlags } from "./samehouse.js";
 
 const log = (v: Visit, step: string, msg: string) => {
   v.log.push({ at: new Date().toISOString(), step, msg });
@@ -70,9 +71,16 @@ async function runOnce(v: Visit, reextract: boolean) {
       log(v, "start", `${v.photos.length} photos, ${v.transcript.length} transcript segments, ${v.checklist.items.length} checklist items`);
       const [, claims] = await Promise.all([
         // As soon as the photos are read, F13 starts drawing them in the background (does not block the checklist).
-        triagePhotos(v.checklist, v.photos, v.triage, (m) => log(v, "1 · photos", m)).then(() => {
+        triagePhotos(v.checklist, v.photos, v.triage, (m) => log(v, "1 · photos", m)).then(async () => {
           refreshRisky(v);
           queueAllDrawings(v);
+          // Do the outside photos show the same house? (one call per new photo set; never blocks the checklist on failure)
+          try {
+            v.sameHouse = await checkSameHouse(v);
+            if (v.sameHouse?.mismatches.length) log(v, "1 · photos", `${v.sameHouse.mismatches.length} photo(s) may show a different house`);
+          } catch (err) {
+            log(v, "1 · photos", `Same-house check skipped: ${(err as Error).message}`);
+          }
         }),
         reextract || !v.claims.length
           ? extractClaims(v.checklist, v.transcript).then((c) => {
@@ -89,6 +97,7 @@ async function runOnce(v: Visit, reextract: boolean) {
     }
 
     v.result = validate(v.checklist, v.photos, v.transcript, v.triage, v.fused!, v.overrides);
+    v.result.flags.push(...sameHouseFlags(v.sameHouse));
     const counts = Object.values(v.result.items).reduce<Record<string, number>>((a, r) => ((a[r.status] = (a[r.status] ?? 0) + 1), a), {});
     log(v, "4 · validate", `${JSON.stringify(counts)}, ${v.result.flags.length} flags`);
     await research(v, v.result.flags, (m) => log(v, "5 · why it matters", m));

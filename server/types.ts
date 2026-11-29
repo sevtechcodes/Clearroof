@@ -145,6 +145,8 @@ export interface Visit {
   voiceNotes?: { at: string; text: string; segments: number[] }[];
   /** F13 labelled drawings of the photos, by photo file. The SVG itself lives in runs/<id>/drawings/. */
   drawings?: Record<string, Drawing>;
+  /** Same-house check of the outside photos (cached per photo set). */
+  sameHouse?: import("./pipeline/samehouse.js").SameHouseResult;
   result?: VisitResult;
   /** Cross-check output (step 3), kept so a human correction only re-validates instead of asking the AI again. */
   fused?: { items: Record<string, ItemResult>; flags: Flag[] };

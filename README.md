@@ -69,6 +69,7 @@ These surface later, as a **second visit** or a surprise on **installation day**
 
 - **The house as the map.** A 3D model of the home (with a matching 2D front view) and six zones: customer wishes, roof, building & access, meter & grid, heating & hot water, heat pump spot. Zones glow by status, photos fly into their zone while Gemini reads them, and a click opens the **zone panel**: that zone's questions, photos and findings, editable in place, like Reonic's room-by-room capture.
 - **Evidence everywhere.** Every answer links to its source. A photo opens with what the AI saw (and an F13 vector drawing of it). A quote jumps to the conversation, where the exact words are highlighted.
+- **Photos from another house are caught.** The outside photos (roof, front, garden, heat pump spot) are compared side by side in one Gemini vision call. A photo is reported only when the model is confident and names visible differences (floors, roof covering and colour, facade, windows, garage, house number), e.g. *"Photo 4 may show a different house than Photo 1: anthracite tiles and an attached garage instead of a grey corrugated roof without garage (house number 8 vs 12)."* It even caught that some of our own AI-generated test photos do not show the same house.
 - **Conflicts side by side.** "📷 Photos show" next to "💬 Homeowner said". One click on the right option resolves it.
 - **Human in the loop.** Answer options are clickable chips. A correction is applied **instantly** (no AI call) and never changes other answers. Changed items flash, and a message summarises what changed.
 - **Ask the homeowner.** Every unanswered question comes with the question to ask, ready to copy. The **"Fill the gaps"** list collects the photos to take, questions to ask and answers to confirm, with a ready-made email to the homeowner that opens in your own email app.
@@ -451,6 +452,7 @@ server/
   eval.ts               Scores the pipeline against expected answers
   pipeline/
     triage.ts           1 · photo analysis (vision)
+    samehouse.ts        1b · do the outside photos show the same house? (vision, cached per photo set)
     extract.ts          2 · conversation extraction
     fuse.ts             3 · cross-check
     validate.ts         4 · deterministic validation, conditions, domain rules
