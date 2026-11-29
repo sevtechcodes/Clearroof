@@ -111,8 +111,11 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
           </h1>
         </div>
 
-        <div className="auth-house">
-          <HouseMap />
+        <div className="auth-visual">
+          <div className="auth-house">
+            <HouseMap />
+          </div>
+          <LiveChecklist />
         </div>
 
         <div className="auth-stats">
@@ -180,5 +183,37 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
         </footer>
       </section>
     </main>
+  );
+}
+
+/** Sign-in page: a checklist filling itself, item by item, with where each answer came from (CSS animation). */
+const DEMO_ROWS: { q: string; a: string; kind: "ok" | "conflict" | "risk" | "missing"; src: string }[] = [
+  { q: "Desired system size", a: "7–10 kWp", kind: "ok", src: "💬 line 4" },
+  { q: "Roof covering", a: "Fibre cement · asbestos", kind: "risk", src: "📷 Photo 1" },
+  { q: "Meter cabinet", a: "Replace · homeowner says fine", kind: "conflict", src: "📷 vs 💬" },
+  { q: "Hot water", a: "150 l tank", kind: "ok", src: "📷 Photo 4" },
+  { q: "Competing offer", a: "No", kind: "ok", src: "✉ email" },
+  { q: "House connection box", a: "Photo missing", kind: "missing", src: "ask on site" },
+];
+const MARK = { ok: "✓", conflict: "⇄", risk: "⚠", missing: "✕" } as const;
+
+function LiveChecklist() {
+  return (
+    <div className="auth-checklist" aria-hidden="true">
+      <div className="acl-head">
+        <span className="acl-dot" /> Checklist filling itself
+        <span className="acl-bar"><i /></span>
+      </div>
+      {DEMO_ROWS.map((r, i) => (
+        <div key={r.q} className={"acl-row " + r.kind} style={{ animationDelay: `${0.6 + i * 1.1}s` }}>
+          <span className="acl-mark">{MARK[r.kind]}</span>
+          <span className="acl-q">{r.q}</span>
+          <span className="acl-a">
+            <b>{r.a}</b>
+            <small>{r.src}</small>
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }

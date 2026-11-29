@@ -98,3 +98,38 @@
 .auth-check { display: inline-flex; align-items: center; gap: 8px; color: #344054; cursor: pointer; user-select: none; }
 .auth-check input { width: 16px; height: 16px; accent-color: #3a4ff0; margin: 0; cursor: pointer; }
 .auth-create { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid #e3e7f0; font-size: 13.5px; color: #5b6478; text-align: center; }
+
+/* ---------- sign-in: a checklist filling itself ---------- */
+.auth-visual { position: relative; max-width: 560px; }
+.auth-checklist { position: absolute; z-index: 5; right: -36px; bottom: -28px; width: 300px; background: #fff; border-radius: 14px; padding: 10px 12px 8px; box-shadow: 0 24px 48px -20px rgba(13, 30, 90, 0.55), 0 0 0 1px rgba(13, 21, 48, 0.06); font-size: 12px; color: #0d1530; }
+.acl-head { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 11.5px; color: #344054; margin-bottom: 6px; }
+.acl-dot { width: 8px; height: 8px; border-radius: 50%; background: #38d39f; box-shadow: 0 0 0 0 rgba(56, 211, 159, 0.6); animation: acl-pulse 1.6s ease-out infinite; }
+.acl-bar { margin-left: auto; width: 70px; height: 5px; border-radius: 999px; background: #eef0f6; overflow: hidden; }
+.acl-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3a4ff0, #38d39f); transform-origin: left; animation: acl-fill 9s linear infinite; }
+.acl-row { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid #f0f2f7; animation: acl-tick 9s infinite both; }
+.acl-mark { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 9.5px; font-weight: 800; color: #fff; background: #d6dae4; transition: background 0.2s; }
+.acl-q { color: #475467; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acl-a { display: grid; justify-items: end; line-height: 1.15; }
+.acl-a b { font-size: 11.5px; white-space: nowrap; }
+.acl-a small { font-size: 9.5px; color: #8a92a6; }
+.acl-row.ok { --c: #0f8a5f; } .acl-row.conflict { --c: #d18a00; } .acl-row.risk { --c: #c62839; } .acl-row.missing { --c: #c62839; }
+.acl-row .acl-a b { color: var(--c); }
+/* each row: waiting → ticked (with its colour) → stays until the loop restarts */
+@keyframes acl-tick {
+  0%, 4% { opacity: 0.35; }
+  6%, 92% { opacity: 1; }
+  96%, 100% { opacity: 0.35; }
+}
+.acl-row .acl-mark { animation: acl-mark 9s infinite both; animation-delay: inherit; }
+.acl-row .acl-a { animation: acl-answer 9s infinite both; animation-delay: inherit; }
+@keyframes acl-mark { 0%, 4% { background: #d6dae4; transform: scale(0.8); } 6% { background: var(--c); transform: scale(1.25); } 9%, 92% { background: var(--c); transform: scale(1); } 96%, 100% { background: #d6dae4; transform: scale(0.8); } }
+@keyframes acl-answer { 0%, 4% { opacity: 0; transform: translateX(6px); } 8%, 92% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; } }
+@keyframes acl-fill { 0% { transform: scaleX(0); } 85% { transform: scaleX(1); } 100% { transform: scaleX(1); } }
+@keyframes acl-pulse { 0% { box-shadow: 0 0 0 0 rgba(56, 211, 159, 0.6); } 100% { box-shadow: 0 0 0 8px rgba(56, 211, 159, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .acl-row, .acl-row .acl-mark, .acl-row .acl-a, .acl-bar i, .acl-dot { animation: none; }
+  .acl-row .acl-mark { background: var(--c); }
+}
+@media (max-width: 1100px) { .auth-checklist { right: 12px; bottom: 12px; width: 270px; } }
+@media (max-width: 960px) { .auth-checklist { position: static; width: auto; margin-top: 4px; } }
+@media (min-width: 961px) { .auth-visual { max-width: min(560px, 62vh); } }
