@@ -95,7 +95,8 @@ export default function VisitView({ id }: { id: string }) {
   });
   // 3D only where the browser supports WebGL; any 3D failure falls back to the 2D house.
   const [has3d, setHas3d] = useState(() => webglAvailable());
-  const [view3d, setView3d] = useState(has3d);
+  // phones start with the 2D house: the 3D view needs room for its labels
+  const [view3d, setView3d] = useState(() => has3d && window.innerWidth > 700);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState(false);
   const saveName = async () => {
@@ -895,7 +896,7 @@ function Lightbox({ v, file, onClose, onNav }: { v: Visit; file: string; onClose
       <div className="lb-box" onClick={(e) => e.stopPropagation()}>
         <div className={"lb-img mode-" + mode + (blueprint ? " blueprint" : "")}>
           {mode === "photo" && <img src={api.photoUrl(v.id, file)} alt={photoName(v, file)} />}
-          {mode === "compare" && <WipeView photoUrl={api.photoUrl(v.id, file)} d={d} highlight={hover} onRetry={retry} />}
+          {mode === "compare" && <WipeView auto="stop" photoUrl={api.photoUrl(v.id, file)} d={d} highlight={hover} onRetry={retry} />}
           {mode === "drawing" && <div className="lb-drawing"><DrawingView d={d} highlight={hover} onRetry={retry} /></div>}
           <div className="lb-modes">
             {(["photo", "compare", "drawing"] as const).map((m) => (

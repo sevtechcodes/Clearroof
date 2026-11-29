@@ -35,6 +35,10 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
  * The F13 drawing, inlined so its labels can be styled: risky labels get a red pill,
  * the hovered label (from the side panel) gets a highlight.
  */
+/** F13 part names drawn as glass. Pipes, lamps, trims and windows keep their own look. */
+const GLASS_ROOF = /^(roof|roof tiles?|roof surface|roofing|roof panel)$/;
+const GLASS_WALL = /^((exterior|house|concrete|garage|gable|side|front|grey building|building|facade) ?wall|wall|gable|facade)$/;
+
 export function DrawingView({ d, highlight, onRetry, viewBox }: { d: DrawingInfo | null; highlight?: string | null; onRetry: () => void; viewBox?: string }) {
   const box = useRef<HTMLDivElement>(null);
 
@@ -45,6 +49,14 @@ export function DrawingView({ d, highlight, onRetry, viewBox }: { d: DrawingInfo
       root.setAttribute("viewBox", viewBox);
       root.setAttribute("preserveAspectRatio", "xMidYMid meet");
     }
+    // Walls and roof as clear glass (like the glass-roof house): F13 names each part in a comment.
+    root.querySelectorAll("g[data-component-id]").forEach((g) => {
+      const walker = document.createTreeWalker(g, NodeFilter.SHOW_COMMENT);
+      const name = (walker.nextNode()?.nodeValue ?? "").trim().toLowerCase();
+      const roof = GLASS_ROOF.test(name), wall = !roof && GLASS_WALL.test(name);
+      g.classList.toggle("cr-glass", roof || wall);
+      g.classList.toggle("roof", roof);
+    });
     root.querySelectorAll(".cr-pill").forEach((n) => n.remove());
     const risky = new Map((d.risky ?? []).map((r) => [norm(r.label), r.risk]));
     const hl = highlight ? norm(highlight) : null;
@@ -142,15 +154,59 @@ const parseViewBox = (svg?: string) => {
   return n && n.length === 4 && n.every(Number.isFinite) ? n : null;
 };
 
-export function WipeView({ photoUrl, d, highlight, onRetry }: { photoUrl: string; d: DrawingInfo | null; highlight?: string | null; onRetry: () => void }) {
+/** Auto-play timeline (ms): hold the drawing, slide to the photo, hold, slide back, rest; then again. */
+const AUTO = { hold: 1200, sweep: 2200, show: 1400, rest: 3200 };
+const AUTO_TOTAL = AUTO.hold + AUTO.sweep + AUTO.show + AUTO.sweep + AUTO.rest;
+const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+function autoPos(e: number) {
+  let t = e % AUTO_TOTAL;
+  if ((t -= AUTO.hold) < 0) return 100;
+  if (t < AUTO.sweep) return 100 - 100 * easeInOut(t / AUTO.sweep);
+  if ((t -= AUTO.sweep) < AUTO.show) return 0;
+  if ((t -= AUTO.show) < AUTO.sweep) return 100 * easeInOut(t / AUTO.sweep);
+  return 100;
+}
+
+export function WipeView({ photoUrl, d, highlight, onRetry, auto, value }: { photoUrl: string; d: DrawingInfo | null; highlight?: string | null; onRetry: () => void; auto?: "resume" | "stop"; value?: number }) {
   const frame = usePhotoFrame(photoUrl);
   const [pos, setPos] = useState(100);
   const [drag, setDrag] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const ready = d?.status === "done" && !!d.svg && !!frame;
+  // auto: when the viewer last touched the slider (auto-play waits a few seconds after that)
+  const touched = useRef(-Infinity);
+  const posRef = useRef(pos);
+  posRef.current = pos;
+
+  // auto: slide between drawing and photo by itself, again and again.
+  // "resume" (sign-in page) pauses while someone drags and carries on after; "stop" (photo viewer) stops for good
+  // once the viewer takes the slider, until the next photo.
+  useEffect(() => {
+    if (!auto || !ready) return;
+    touched.current = -Infinity;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setPos(50);
+    let raf = 0;
+    let t0 = performance.now();
+    let back: { from: number; at: number } | null = null; // gliding back to the drawing after a drag
+    const step = (t: number) => {
+      raf = requestAnimationFrame(step);
+      if (auto === "stop" && touched.current > -Infinity) return cancelAnimationFrame(raf);
+      if (t - touched.current < 5000) {
+        back = { from: posRef.current, at: t };
+        t0 = t - AUTO.hold - 2 * AUTO.sweep - AUTO.show; // then carry on with the rest
+        return;
+      }
+      if (back && t - back.at < 700) return setPos(back.from + (100 - back.from) * easeInOut((t - back.at) / 700));
+      back = null;
+      setPos(autoPos(t - t0));
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [auto, ready, photoUrl]);
 
   // On a new drawing, sweep the divider in from the left edge to the middle.
   useEffect(() => {
+    if (auto || value !== undefined) return;
     if (!ready) return setPos(0);
     let raf = 0;
     const t0 = performance.now();
@@ -173,6 +229,8 @@ export function WipeView({ photoUrl, d, highlight, onRetry }: { photoUrl: string
     vb = [x0 - 12, y0 - 12, x1 - x0 + 24, y1 - y0 + 24];
   }
   const viewBox = vb.join(" ");
+  // value: the page drives the divider (sign-in timeline); the viewer can still take it over for a moment
+  const shown = value !== undefined && !drag && performance.now() - touched.current > 5000 ? value : pos;
 
   const move = (clientX: number) => {
     const r = wrap.current?.getBoundingClientRect();
@@ -185,31 +243,32 @@ export function WipeView({ photoUrl, d, highlight, onRetry }: { photoUrl: string
       className={"wipe" + (drag ? " dragging" : "")}
       onPointerDown={(e) => {
         if (!ready) return;
+        touched.current = performance.now();
         (e.target as Element).setPointerCapture?.(e.pointerId);
         setDrag(true);
         move(e.clientX);
       }}
-      onPointerMove={(e) => drag && move(e.clientX)}
+      onPointerMove={(e) => drag && ((touched.current = performance.now()), move(e.clientX))}
       onPointerUp={() => setDrag(false)}
-      onKeyDown={(e) => (e.key === "ArrowLeft" ? setPos((p) => Math.max(0, p - 5)) : e.key === "ArrowRight" ? setPos((p) => Math.min(100, p + 5)) : null)}
+      onKeyDown={(e) => (touched.current = performance.now(), e.key === "ArrowLeft" ? setPos(Math.max(0, shown - 5)) : e.key === "ArrowRight" ? setPos(Math.min(100, shown + 5)) : null)}
       tabIndex={0}
       role="slider"
       aria-label="Technical drawing versus real photo"
-      aria-valuenow={Math.round(pos)}
+      aria-valuenow={Math.round(shown)}
     >
       <svg className="wipe-photo" viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
         {frame && <image href={photoUrl} x={0} y={0} width={frame.w} height={frame.h} />}
       </svg>
       {ready ? (
         <>
-          <div className="wipe-drawing" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
+          <div className="wipe-drawing" style={{ clipPath: `inset(0 ${100 - shown}% 0 0)` }}>
             <DrawingView d={d} highlight={highlight} onRetry={onRetry} viewBox={viewBox} />
           </div>
-          <div className="wipe-bar" style={{ left: `${pos}%` }}>
-            <span className="wipe-knob">⇆</span>
+          <div className="wipe-bar" style={{ left: `${shown}%` }}>
+            <span className="wipe-knob" style={shown < 5 ? { transform: "translate(0, -50%)" } : shown > 95 ? { transform: "translate(-100%, -50%)" } : undefined}>⇆</span>
           </div>
-          <span className="wipe-tag l" style={{ opacity: pos > 12 ? 1 : 0 }}>Technical drawing · F13</span>
-          <span className="wipe-tag r" style={{ opacity: pos < 88 ? 1 : 0 }}>Real photo</span>
+          <span className="wipe-tag l" style={{ opacity: shown > 12 ? 1 : 0 }}>Technical drawing (F13)</span>
+          <span className="wipe-tag r" style={{ opacity: shown < 88 ? 1 : 0 }}>Real photo</span>
         </>
       ) : (
         <div className="wipe-wait">

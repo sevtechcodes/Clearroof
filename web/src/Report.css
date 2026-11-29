@@ -163,6 +163,8 @@
 }
 @media (max-width: 720px) {
   .rp-kpis { grid-template-columns: repeat(2, 1fr); }
+  .rp { padding: 0 0 40px; }
+  .rp-doc { padding: 18px 14px; box-shadow: none; }
   .rp-head { flex-wrap: wrap; }
 }
 .rp-open-grid { display: grid; gap: 12px; }

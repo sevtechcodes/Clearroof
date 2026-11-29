@@ -76,7 +76,7 @@ select:focus, textarea:focus { outline: 2px solid var(--brand-soft); border-colo
 .case-card:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--brand-2); }
 .case-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; height: 86px; background: var(--gray-bg); }
 .case-thumbs img { width: 100%; height: 100%; object-fit: cover; }
-.case-body { padding: 12px 14px; }
+.case-body { padding: 12px 76px 12px 14px; } /* room on the right for "Run →" */
 .case-title { font-weight: 700; font-size: 15px; }
 .case-go { position: absolute; right: 14px; bottom: 16px; color: var(--brand-2); font-weight: 700; }
 .steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
@@ -513,3 +513,41 @@ mark { background: #ffe58a; border-radius: 3px; padding: 0 2px; }
 .cp-head b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-head .muted { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
 .cp-text { color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* F13 drawings: walls and roof as clear white glass (set by DrawingView from F13's part names) with dark grey
+   outlines on every part: almost no fill, so the sky-blue background shows straight through. */
+.drawing-svg g[data-component-id] path { stroke: #2b3240; stroke-opacity: 0.85; stroke-width: 1.2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+/* everything else (windows, doors, trims) see-through too, so the inside of the house shows */
+.drawing-svg g[data-component-id]:not(.cr-glass) path { fill-opacity: 0.35; }
+.drawing-svg .cr-glass path { fill: #ffffff; fill-opacity: 0.08; stroke: #1f2633; stroke-opacity: 1; stroke-width: 1.8px; }
+.drawing-svg .cr-glass.roof path { fill: #ffffff; fill-opacity: 0.14; }
+.lb-drawing, .wipe-drawing { background: linear-gradient(180deg, #5d9be0 0%, #8dbdee 55%, #c4def6 100%); }
+
+/* ---------- phones ---------- */
+@media (max-width: 640px) {
+  .topbar { padding: 0 12px; gap: 8px; }
+  .visit { padding: 12px 12px 48px; }
+  .overview { padding: 14px; }
+  /* photo viewer: full screen, picture at its natural height, info below it */
+  .lb { padding: 0; place-items: stretch; }
+  .lb-box { border-radius: 0; max-height: 100vh; height: 100%; overflow: auto; align-content: start; }
+  .lb-img { min-height: 0; }
+  .lb-img img { max-height: 62vh; }
+  .lb-img.mode-drawing, .lb-img.mode-compare { height: auto; aspect-ratio: 4 / 3; }
+  .lb-modes { top: 8px; }
+  .lb-modes button { padding: 5px 8px; font-size: 11.5px; }
+  .lb-info { overflow: visible; }
+  .lb-nav { width: 36px; height: 36px; font-size: 24px; }
+  /* checklist rows: the label wraps above its status chip instead of squeezing it */
+  .item-head { flex-wrap: wrap; gap: 6px; }
+}
+@media (max-width: 640px) {
+  /* 2D house: route legend and hint go below the picture instead of covering it */
+  .house-card:not(.is3d) .route-legend { position: static; flex-direction: row; flex-wrap: wrap; justify-content: center; margin: 8px; }
+  .house-card:not(.is3d) .house-hint { position: static; display: block; width: fit-content; margin: 0 auto 10px; }
+}
+@media (max-width: 480px) {
+  .brand { font-size: 0; gap: 0; } /* logo only; the name comes back on wider screens */
+  .topnav { gap: 6px; }
+  .topnav .btn { padding: 5px 9px; font-size: 12.5px; }
+}

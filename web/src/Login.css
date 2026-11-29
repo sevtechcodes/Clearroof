@@ -56,7 +56,6 @@
 @media (max-width: 960px) {
   .auth { grid-template-columns: 1fr; }
   .auth-story { padding: 28px 20px 32px; gap: 20px; }
-  .auth-house { display: none; }
   .auth-panel { padding: 32px 20px 24px; }
   .auth-stats b { font-size: 18px; }
 }
@@ -152,3 +151,30 @@
 .acl-row.done .acl-q { color: #0f2350; }
 .acl-row.done .acl-a { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .acl-row .acl-mark, .acl-row .acl-q, .acl-row .acl-a, .acl-bar i { transition: none; } }
+
+/* ---------- sign-in main picture: a technical drawing and its site photo, sliding by itself ---------- */
+.auth-compare { position: relative; z-index: 1; padding: 10px; border-radius: 18px; background: rgba(255, 255, 255, 0.5); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); border: 1px solid rgba(255, 255, 255, 0.75); box-shadow: 0 30px 60px -30px rgba(13, 40, 90, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.8); overflow: visible; }
+.acmp-head { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13.5px; font-weight: 700; color: #1e3a6e; padding: 0 4px 8px; }
+.acmp-frame { position: relative; aspect-ratio: 1048 / 639; border-radius: 12px; overflow: hidden; }
+.acmp-frame .wipe { background: #3e2a1c; }
+/* pipes in the drawing: dashes flow and dots travel along them */
+.acmp-frame .flow { animation: acmp-flow 0.9s linear infinite; }
+@keyframes acmp-flow { to { stroke-dashoffset: -16; } }
+@media (prefers-reduced-motion: reduce) { .acmp-frame .flow { animation: none; } .acmp-frame .flow-dot { display: none; } }
+.acmp-frame .wipe-tag { display: none; } /* the header already names both sides */
+/* the handle: a white round grip with a drawn double arrow on a full-height divider, obviously draggable */
+.acmp-frame .wipe-bar { width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 0 1px rgba(13, 21, 48, 0.15), 0 0 16px rgba(255, 255, 255, 0.7); }
+.acmp-frame .wipe-knob { width: 34px; height: 34px; font-size: 0; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233a4ff0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18'/%3E%3C/svg%3E") center / 18px no-repeat; box-shadow: 0 8px 22px rgba(13, 21, 48, 0.38), 0 0 0 1px rgba(13, 21, 48, 0.08); cursor: ew-resize; }
+.auth-compare:not(.grabbed) .acmp-frame .wipe-knob { animation: acmp-pulse 2s ease-out infinite; }
+@keyframes acmp-pulse { 0% { box-shadow: 0 8px 22px rgba(13, 21, 48, 0.38), 0 0 0 0 rgba(255, 255, 255, 0.9); } 100% { box-shadow: 0 8px 22px rgba(13, 21, 48, 0.38), 0 0 0 12px rgba(255, 255, 255, 0); } }
+.acmp-arrow { display: inline-block; width: 18px; height: 18px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233a4ff0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18'/%3E%3C/svg%3E") center / 16px no-repeat; }
+@media (prefers-reduced-motion: reduce) { .auth-compare .acmp-frame .wipe-knob { animation: none; } }
+@media (max-width: 600px) { .auth-stats b { font-size: 16px; } }
+
+/* The checklist floats beside the picture only where there is room for it; everywhere else it sits as a
+   full card right below the picture, and the story column grows instead of cutting anything off. */
+.auth-checklist { position: static; right: auto; bottom: auto; width: auto; max-width: 100%; margin-top: 14px; transform: none; }
+@media (min-width: 961px) { .auth { height: auto; min-height: 100vh; } }
+@media (min-width: 1360px) and (min-height: 820px) {
+  .auth-checklist { position: absolute; right: -175px; bottom: calc(100% + 14px); width: 280px; margin-top: 0; }
+}

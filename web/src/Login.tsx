@@ -1,7 +1,8 @@
 import "./Login.css";
 import { ReactElement, useEffect, useRef, useState } from "react";
-import HouseMap from "./HouseMap";
 import Logo from "./Logo";
+import { WipeView } from "./Drawing";
+import { DrawingInfo } from "./api";
 
 /** Minimal typing for Google Identity Services (https://accounts.google.com/gsi/client). */
 type GoogleId = {
@@ -94,6 +95,9 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
     };
   }, [clientId]);
 
+  // One timeline for the checklist and the picture (see SIGNIN_TIMELINE).
+  const [start] = useState(() => performance.now());
+
   return (
     <main className="auth">
       {/* ---------- story ---------- */}
@@ -113,10 +117,8 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
         </div>
 
         <div className="auth-visual">
-          <div className="auth-house">
-            <HouseMap glassRoof />
-          </div>
-          <LiveChecklist />
+          <PhotoToDrawing start={start} />
+          <LiveChecklist start={start} />
         </div>
 
         <div className="auth-stats">
@@ -198,19 +200,39 @@ const DEMO_ROWS: { q: string; a: string; kind: "ok" | "conflict" | "risk" | "mis
 ];
 const MARK = { ok: "✓", conflict: "⇄", risk: "⚠", missing: "✕" } as const;
 
-function LiveChecklist() {
-  // One timeline for the whole list: all muted → checked top to bottom → short pause → all muted again.
+/**
+ * Sign-in timeline, shared by the checklist and the picture:
+ * starts on the photo with the list unchecked; right away the picture slides to the technical drawing while the
+ * list checks top to bottom, holds, slides back to the photo; then all unchecked again. Reduced motion: finished
+ * list + photo.
+ */
+const SIGNIN = { lead: 300, row: 600, slide: 2000, hold: 3200, back: 2000, rest: 1200 };
+const LIST_MS = SIGNIN.row * DEMO_ROWS.length; // one beat all unchecked, then one row per beat
+const TOTAL_MS = SIGNIN.lead + SIGNIN.slide + SIGNIN.hold + SIGNIN.back + SIGNIN.rest;
+const reducedMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+/** Checked rows at time e (ms into the loop). */
+function stepAt(e: number) {
+  return e < LIST_MS ? Math.min(DEMO_ROWS.length, Math.floor(e / SIGNIN.row)) : DEMO_ROWS.length;
+}
+/** Divider position at time e: 0 = all photo, 100 = all technical drawing. */
+function slideAt(e: number) {
+  let t = e - SIGNIN.lead; // the slide starts right away, alongside the checklist
+  if (t < 0) return 0;
+  if (t < SIGNIN.slide) return 100 * ease(t / SIGNIN.slide);
+  if ((t -= SIGNIN.slide) < SIGNIN.hold) return 100;
+  if ((t -= SIGNIN.hold) < SIGNIN.back) return 100 * (1 - ease(t / SIGNIN.back));
+  return 0;
+}
+
+function LiveChecklist({ start }: { start: number }) {
   const n = DEMO_ROWS.length;
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => (reducedMotion() ? n : 0));
   useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return setStep(n);
-    let k = 0;
-    const t = window.setInterval(() => {
-      k = (k + 1) % (n + 5); // n checks, then ~3 s showing the full list, then ~1 s all muted
-      setStep(Math.min(k, n));
-    }, 900);
+    if (reducedMotion()) return setStep(n);
+    const t = window.setInterval(() => setStep(stepAt((performance.now() - start) % TOTAL_MS)), 100);
     return () => window.clearInterval(t);
-  }, [n]);
+  }, [n, start]);
   return (
     <div className="auth-checklist" aria-hidden="true">
       <div className="acl-head">
@@ -229,6 +251,47 @@ function LiveChecklist() {
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** A real site photo and the technical drawing F13 makes of it, sliding back and forth by itself. */
+function PhotoToDrawing({ start }: { start: number }) {
+  const [d, setD] = useState<DrawingInfo>({ status: "pending" });
+  // starts on the photo; slides to the drawing once the checklist is done (shared timeline)
+  const [pos, setPos] = useState(0);
+  const [grabbed, setGrabbed] = useState(false); // the handle pulses until the first touch
+  useEffect(() => {
+    if (reducedMotion()) return setPos(0);
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      setPos(slideAt((performance.now() - start) % TOTAL_MS));
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [start]);
+  useEffect(() => {
+    let live = true;
+    fetch("/demo/house-drawing.svg")
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+      .then((svg) => live && setD({ status: "done", svg }))
+      .catch(() => live && setD({ status: "error", error: "drawing not available" }));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (d.status === "error") return null;
+  return (
+    <div className={"auth-compare auth-house" + (grabbed ? " grabbed" : "")} aria-label="A technical drawing next to its site photo">
+      <div className="acmp-head">
+        <span>Technical drawing (F13)</span>
+        <span className="acmp-arrow" aria-hidden="true" />
+        <span>Real photo</span>
+      </div>
+      <div className="acmp-frame" onPointerDown={() => setGrabbed(true)} onKeyDown={() => setGrabbed(true)}>
+        <WipeView value={pos} photoUrl="/demo/house-photo.jpg" d={d} onRetry={() => {}} />
+      </div>
     </div>
   );
 }
