@@ -66,6 +66,7 @@ put_secret() { # name value
 put_secret gemini-api-key "$(env_value GEMINI_API_KEY)"
 put_secret tavily-api-key "$(env_value TAVILY_API_KEY)"
 put_secret gradium-api-key "$(env_value GRADIUM_API_KEY)"
+put_secret f13-api-key "$(env_value F13_API_KEY)"   # F13 (hackathon partner): vector drawings of photos
 if gcloud secrets versions list session-secret --limit 1 --format='value(name)' 2>/dev/null | grep -q .; then
   gcloud secrets add-iam-policy-binding session-secret --member "serviceAccount:${RUN_SA}" \
     --role roles/secretmanager.secretAccessor >/dev/null

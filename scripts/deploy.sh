@@ -25,6 +25,10 @@ gcloud config set project "$PROJECT_ID" >/dev/null
 [ -z "$(git status --porcelain -- server web package.json package-lock.json Dockerfile)" ] ||
   echo "⚠ Uncommitted changes in app files are NOT deployed (building ${SHA})."
 
+# F13 drawings are optional: only wired in when its secret exists (created by gcp-setup.sh).
+F13_SECRET=""
+gcloud secrets describe f13-api-key >/dev/null 2>&1 && F13_SECRET=",F13_API_KEY=f13-api-key:latest"
+
 say "Building ${IMAGE} with Cloud Build"
 SRC="$(mktemp -d)"
 trap 'rm -rf "$SRC"' EXIT
@@ -43,7 +47,7 @@ gcloud run deploy "$SERVICE" \
   --min-instances 1 --max-instances 1 \
   --timeout 900 \
   --set-env-vars "^|^NODE_ENV=production|GEMINI_MODEL=gemini-4-hydrogen|STORAGE_BUCKET=${BUCKET}|GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}|ALLOWED_EMAILS=${ALLOWED_EMAILS}" \
-  --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,TAVILY_API_KEY=tavily-api-key:latest,GRADIUM_API_KEY=gradium-api-key:latest,SESSION_SECRET=session-secret:latest" \
+  --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,TAVILY_API_KEY=tavily-api-key:latest,GRADIUM_API_KEY=gradium-api-key:latest,SESSION_SECRET=session-secret:latest${F13_SECRET}" \
   --labels "app=clearroof,commit=${SHA}" \
   --quiet
 
