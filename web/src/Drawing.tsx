@@ -32,6 +32,32 @@ export function useDrawing(visitId: string, file: string, enabled: boolean) {
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
 /**
+ * F13's SVG as DOM nodes, without innerHTML: parsed as XML, then everything that could run code is
+ * removed (scripts, foreign HTML, event handlers, javascript: links). The server cleans it too (f13.ts);
+ * this is the second layer, in the browser.
+ */
+const BLOCKED_TAGS = new Set(["script", "foreignobject", "iframe", "object", "embed", "style", "animate", "set", "animatemotion", "animatetransform", "handler", "listener"]);
+function safeSvg(markup: string): SVGSVGElement | null {
+  const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+  const root = doc.documentElement;
+  if (!root || root.nodeName.toLowerCase() !== "svg" || doc.getElementsByTagName("parsererror").length) return null;
+  for (const el of Array.from(root.querySelectorAll("*"))) {
+    if (BLOCKED_TAGS.has(el.localName.toLowerCase())) {
+      el.remove();
+      continue;
+    }
+    for (const a of Array.from(el.attributes)) {
+      const name = a.name.toLowerCase();
+      const value = a.value.trim().toLowerCase();
+      const isLink = name === "href" || name === "xlink:href" || name === "src";
+      if (name.startsWith("on") || (isLink && !value.startsWith("#") && !value.startsWith("data:image/")) || /javascript:|expression\(/.test(value)) el.removeAttribute(a.name);
+    }
+  }
+  for (const a of Array.from(root.attributes)) if (a.name.toLowerCase().startsWith("on")) root.removeAttribute(a.name);
+  return document.importNode(root, true) as unknown as SVGSVGElement;
+}
+
+/**
  * The F13 drawing, inlined so its labels can be styled: risky labels get a red pill,
  * the hovered label (from the side panel) gets a highlight.
  */
@@ -41,6 +67,14 @@ const GLASS_WALL = /^((exterior|house|concrete|garage|gable|side|front|grey buil
 
 export function DrawingView({ d, highlight, onRetry, viewBox }: { d: DrawingInfo | null; highlight?: string | null; onRetry: () => void; viewBox?: string }) {
   const box = useRef<HTMLDivElement>(null);
+
+  // Put the (cleaned) drawing into the box first; the styling effect below then works on it.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const svg = d?.svg ? safeSvg(d.svg) : null;
+    el.replaceChildren(...(svg ? [svg] : []));
+  }, [d?.svg, d?.status]);
 
   useLayoutEffect(() => {
     const root = box.current?.querySelector("svg");
@@ -101,7 +135,7 @@ export function DrawingView({ d, highlight, onRetry, viewBox }: { d: DrawingInfo
         <button className="btn sm" onClick={onRetry}>Try again</button>
       </div>
     );
-  return <div ref={box} className="drawing-svg" dangerouslySetInnerHTML={{ __html: d.svg }} />;
+  return <div ref={box} className="drawing-svg" />;
 }
 
 /** Side panel: what F13 labelled, risky parts first. Hover a label to find it in the drawing. */
