@@ -13,15 +13,15 @@
 | 🧭 **5 steps** | photos → conversation → cross-check → deterministic validation → "why it matters", not one giant prompt ([Technical depth](#technical-depth)) |
 | ⏱ **< 1 min** | from photos and a 30-minute conversation to Reonic's full 78-item checklist (sections run in parallel); corrections afterwards are instant |
 
-[![ClearRoof 2-minute demo video: click to play](docs/images/demo-video.jpg)](https://www.youtube.com/watch?v=JJEvuLKLu58)
+[![ClearRoof 2-minute demo video: click to play](docs/images/demo-video.jpg)](https://www.youtube.com/watch?v=tmzml-p_Ggs)
 
-**▶ [Watch the 2-minute demo video on YouTube](https://www.youtube.com/watch?v=JJEvuLKLu58)** (click the image or the link; also in the repo as [mp4](docs/pitch/ClearRoof-demo.mp4))
+**▶ [Watch the 2-minute demo video on YouTube](https://www.youtube.com/watch?v=tmzml-p_Ggs)** (click the image or the link; also in the repo as [mp4](docs/pitch/ClearRoof-demo.mp4))
 
 **▶ Live demo:** [clearroof-852465351804.europe-west3.run.app](https://clearroof-852465351804.europe-west3.run.app). Sign in with any Google account; your visits are private to you.
 
 **Documentation:** this README covers the product, architecture, testing, every API and tool, setup and deployment. More in [`docs/`](docs/):
 - [Security report](docs/security/AIKIDO.md): Aikido findings, fixes and how we verified them
-- [Demo video on YouTube](https://www.youtube.com/watch?v=JJEvuLKLu58) (2 minutes, also as [mp4](docs/pitch/ClearRoof-demo.mp4))
+- [Demo video on YouTube](https://www.youtube.com/watch?v=tmzml-p_Ggs) (2 minutes, also as [mp4](docs/pitch/ClearRoof-demo.mp4))
 - [Pitch deck](docs/pitch/ClearRoof-pitch.pdf) ([HTML version](docs/pitch/index.html)) and [demo script](docs/pitch/SCRIPT.md)
 
 ---
@@ -140,7 +140,7 @@ Details on each library and API: [Frameworks, libraries and services](#framework
 
 ## Demo walkthrough
 
-🎬 Watch the [2-minute demo video](https://www.youtube.com/watch?v=JJEvuLKLu58) first.
+🎬 Watch the [2-minute demo video](https://www.youtube.com/watch?v=tmzml-p_Ggs) first.
 
 The five-minute demo Reonic asked for, step by step:
 
