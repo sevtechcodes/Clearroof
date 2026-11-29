@@ -142,3 +142,13 @@
 .acl-a small { color: #4f6a9a; }
 @keyframes acl-label { 0%, 4% { color: #6f86b3; } 8%, 92% { color: #0f2350; } 96%, 100% { color: #6f86b3; } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .auth-checklist { background: rgba(240, 246, 255, 0.95); } }
+/* driven by one timeline in React: rows are muted until they get the "done" class */
+.acl-row, .acl-row .acl-mark, .acl-row .acl-q, .acl-row .acl-a, .acl-bar i { animation: none !important; }
+.acl-bar i { transform-origin: left; transition: transform 0.6s ease; }
+.acl-row .acl-mark { opacity: 0; transform: scale(0.3); transition: opacity 0.25s, transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.acl-row .acl-q { color: #6f86b3; transition: color 0.3s; }
+.acl-row .acl-a { opacity: 0; transform: translateX(8px); transition: opacity 0.35s, transform 0.35s; }
+.acl-row.done .acl-mark { opacity: 1; transform: scale(1); }
+.acl-row.done .acl-q { color: #0f2350; }
+.acl-row.done .acl-a { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .acl-row .acl-mark, .acl-row .acl-q, .acl-row .acl-a, .acl-bar i { transition: none; } }

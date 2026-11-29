@@ -198,14 +198,28 @@ const DEMO_ROWS: { q: string; a: string; kind: "ok" | "conflict" | "risk" | "mis
 const MARK = { ok: "✓", conflict: "⇄", risk: "⚠", missing: "✕" } as const;
 
 function LiveChecklist() {
+  // One timeline for the whole list: all muted → checked top to bottom → short pause → all muted again.
+  const n = DEMO_ROWS.length;
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return setStep(n);
+    let k = 0;
+    const t = window.setInterval(() => {
+      k = (k + 1) % (n + 5); // n checks, then ~3 s showing the full list, then ~1 s all muted
+      setStep(Math.min(k, n));
+    }, 900);
+    return () => window.clearInterval(t);
+  }, [n]);
   return (
     <div className="auth-checklist" aria-hidden="true">
       <div className="acl-head">
         <span className="acl-dot" /> Checklist filling itself
-        <span className="acl-bar"><i /></span>
+        <span className="acl-bar">
+          <i style={{ transform: `scaleX(${step / n})` }} />
+        </span>
       </div>
       {DEMO_ROWS.map((r, i) => (
-        <div key={r.q} className={"acl-row " + r.kind} style={{ animationDelay: `${0.6 + i * 1.1}s` }}>
+        <div key={r.q} className={"acl-row " + r.kind + (i < step ? " done" : "")}>
           <span className="acl-mark">{MARK[r.kind]}</span>
           <span className="acl-q">{r.q}</span>
           <span className="acl-a">
