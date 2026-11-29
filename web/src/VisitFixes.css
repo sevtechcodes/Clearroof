@@ -150,3 +150,17 @@ svg.house text.z-lbl { fill: #10203f; stroke: rgba(255, 255, 255, 0.92); stroke-
 .rc-state.part { background: #fff4d6; color: #7a5200; }
 .rc-state.final { background: #e3f6ee; color: #0f8a5f; }
 .rc-go { font-size: 18px; opacity: 0.85; }
+/* Home: start buttons, the 3 steps, page titles */
+.home-cta { display: flex; gap: 10px; flex-wrap: wrap; margin: -14px 0 26px; }
+.btn.ghost.on-dark { color: #fff; border-color: rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.08); }
+.home-steps { margin: 6px 0 36px; }
+.home-steps h2 { font-size: 22px; margin: 0 0 14px; text-transform: none; letter-spacing: -0.01em; color: var(--ink, #0d1530); }
+.home-steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.home-step { position: relative; background: var(--surface, #fff); border: 1px solid var(--line, #e3e7f0); border-radius: 16px; padding: 18px 18px 16px; box-shadow: var(--shadow); }
+.home-step h3 { margin: 8px 0 6px; font-size: 16px; }
+.home-step p { margin: 0; color: var(--ink-2, #475467); font-size: 14px; line-height: 1.5; }
+.hs-n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft, #eef0ff); color: var(--brand-2, #3a4ff0); font-weight: 800; font-size: 13px; }
+.home-steps-cta { display: flex; align-items: center; gap: 14px; margin-top: 16px; flex-wrap: wrap; }
+.home-steps-cta .link { padding: 0; font: inherit; }
+.page-title { font-size: 26px; margin: 4px 0 18px; letter-spacing: -0.01em; }
+@media (max-width: 860px) { .home-steps-grid { grid-template-columns: 1fr; } }

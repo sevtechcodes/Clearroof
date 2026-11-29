@@ -40,7 +40,7 @@ const fileLabel = (p: string) => {
 };
 const pickTranscripts = (all: string[]) => all.filter((t) => !/reonic\/cases\//.test(t));
 
-export default function Setup({ onCreated, mode = "visits" }: { onCreated: (id: string) => void; mode?: "visits" | "new" }) {
+export default function Setup({ onCreated, mode = "home", onNew, onVisits }: { onCreated: (id: string) => void; mode?: "home" | "visits" | "new"; onNew?: () => void; onVisits?: () => void }) {
   const [samples, setSamples] = useState<Samples | null>(null);
   const [checklist, setChecklist] = useState("");
   const [lists, setLists] = useState<ChecklistEntry[]>([]);
@@ -209,23 +209,58 @@ export default function Setup({ onCreated, mode = "visits" }: { onCreated: (id: 
 
   return (
     <main className="setup">
-      {mode === "visits" && (
+      {mode === "home" && (
       <>
       <section className="hero setup-hero">
         <div>
           <div className="eyebrow">ClearRoof · Site Visit Copilot for Reonic</div>
-          <h1>From site visit to a filled checklist <em>in minutes, not hours.</em></h1>
+          <h1>From site visit to a filled checklist, <em>with proof for every answer.</em></h1>
           <p>
-            Drop in the photos and the conversation. The copilot sorts every photo into its place in the house, fills the checklist with
-            evidence for each answer, and flags what nobody should miss: an asbestos roof, an outdated meter cabinet, a photo nobody took.
+            ClearRoof reads the photos and the conversation of a home visit, fills the installer checklist with evidence for each answer,
+            and flags what nobody should miss: an asbestos roof, an outdated meter cabinet, a photo nobody took.
           </p>
+          <div className="home-cta">
+            <button className="btn primary lg" onClick={onNew}>+ Start a new visit</button>
+            <button className="btn ghost lg on-dark" onClick={onVisits}>See all visits →</button>
+          </div>
           <div className="stats">
-            <div className="stat"><b>5 steps</b><span>photos → conversation → cross-check → validate → why it matters</span></div>
+            <div className="stat"><b>3 steps</b><span>checklist → conversation → photos, then start</span></div>
             <div className="stat"><b>100%</b><span>answers with evidence</span></div>
           </div>
         </div>
         <HouseMap />
       </section>
+
+      <section className="home-steps">
+        <h2>Start a visit in 3 steps</h2>
+        <div className="home-steps-grid">
+          <div className="home-step">
+            <span className="hs-n">1</span>
+            <h3>📋 Choose the checklist</h3>
+            <p>Pick the checklist that fits the purpose of the visit: solar, heat pump or both. Reonic's checklist is ready, and you can upload your own in the checklist library.</p>
+          </div>
+          <div className="home-step">
+            <span className="hs-n">2</span>
+            <h3>💬 Add the conversation</h3>
+            <p>Talk live on site, record it, upload a recording, paste the transcript, or add the homeowner's messages and emails. More can be added later, during the review.</p>
+          </div>
+          <div className="home-step">
+            <span className="hs-n">3</span>
+            <h3>📷 Add photos and start</h3>
+            <p>Take photos with the camera or upload them, in any order: ClearRoof sorts them into the right places. Then press "Fill checklist" and review the result.</p>
+          </div>
+        </div>
+        <div className="home-steps-cta">
+          <button className="btn primary lg" onClick={onNew}>+ Start a new visit</button>
+          <span className="muted">or try one of the <button className="link" onClick={onVisits}>demo visits</button></span>
+        </div>
+      </section>
+      </>
+      )}
+
+      {mode === "visits" && (
+      <>
+      <h1 className="page-title">All visits</h1>
 
 
       {!!mine?.length && (

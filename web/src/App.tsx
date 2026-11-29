@@ -9,8 +9,11 @@ type Me = { authenticated: boolean; required: boolean; clientId?: string; email?
 export default function App() {
   const [visitId, setVisitIdRaw] = useState<string | null>(() => new URLSearchParams(location.search).get("visit"));
   // Without a visit open: the list of visits, or the "new visit" form (?new=1).
-  const [page, setPage] = useState<"visits" | "new">(() => (new URLSearchParams(location.search).get("new") === "1" ? "new" : "visits"));
+  // Without a visit open: Home (default), the list of visits (?visits=1), or the new-visit form (?new=1).
+  const pageFrom = (q: URLSearchParams): "home" | "visits" | "new" => (q.get("new") === "1" ? "new" : q.get("visits") === "1" ? "visits" : "home");
+  const [page, setPage] = useState<"home" | "visits" | "new">(() => pageFrom(new URLSearchParams(location.search)));
   const setVisitId = (id: string | null) => setVisitIdRaw(id);
+  const goHome = () => (setVisitIdRaw(null), setPage("home"));
   const goVisits = () => (setVisitIdRaw(null), setPage("visits"));
   const goNew = () => (setVisitIdRaw(null), setPage("new"));
   const [me, setMe] = useState<Me | null>(null);
@@ -30,6 +33,8 @@ export default function App() {
     else url.searchParams.delete("visit");
     if (!visitId && page === "new") url.searchParams.set("new", "1");
     else url.searchParams.delete("new");
+    if (!visitId && page === "visits") url.searchParams.set("visits", "1");
+    else url.searchParams.delete("visits");
     if (url.href !== location.href) history.pushState(null, "", url);
   }, [visitId, page]);
 
@@ -38,7 +43,7 @@ export default function App() {
     const onPop = () => {
       const q = new URLSearchParams(location.search);
       setVisitIdRaw(q.get("visit"));
-      setPage(q.get("new") === "1" ? "new" : "visits");
+      setPage(pageFrom(q));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -46,7 +51,7 @@ export default function App() {
 
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
-    goVisits();
+    goHome();
     checkAuth();
   };
 
@@ -60,12 +65,15 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={goVisits}>
+        <button className="brand" onClick={goHome}>
           <span className="logo">◆</span> ClearRoof
         </button>
         <span className="tagline">One visit is enough. · Site Visit Copilot for Reonic</span>
         {me && !locked && (
           <nav className="topnav" aria-label="Main">
+            <button className={"btn ghost" + (!visitId && page === "home" ? " on" : "")} onClick={goHome}>
+              Home
+            </button>
             <button className={"btn ghost" + (!visitId && page === "visits" ? " on" : "")} onClick={goVisits}>
               All visits
             </button>
@@ -88,7 +96,7 @@ export default function App() {
       ) : visitId ? (
         <VisitView id={visitId} />
       ) : (
-        <Setup key={page} mode={page} onCreated={setVisitId} />
+        <Setup key={page} mode={page} onCreated={setVisitId} onNew={goNew} onVisits={goVisits} />
       )}
     </div>
   );
