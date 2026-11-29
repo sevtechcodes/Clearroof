@@ -535,6 +535,7 @@ Full report, including each Aikido finding, the fix and how we verified it: **[d
 
 ## Data and licensing
 
+- [`data/conversations/`](data/conversations/) has four more **fictional example conversations** for the Conversation dropdown (wallbox and battery in a new build, a listed half-timbered house, a flat-roof bungalow that needs a heat pump first, and an unsure homeowner whose guesses are corrected by an invoice and measurements). They are written for Reonic's checklist; in our run of the last one, the invoice's 38° beat the guessed 30°, the forgotten balcony kit and both spelled-out meter numbers were found, and "not sure" stayed unanswered.
 - All data is **fictional**. Our test photos are AI-generated (see `photos.prompts.json` in each case), and transcripts and checklists are written by us.
 - Reonic's example data was used **only for this hackathon** and is **not** part of this repository (`data/reonic/` is git-ignored).
 - No real personal data is processed or stored.

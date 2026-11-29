@@ -1,0 +1,144 @@
+{
+ "segments": [
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:06",
+   "text": "Good morning, Mrs. Lindqvist. Beautiful house. How old is it?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:13",
+   "text": "Built in 1872. It's a half-timbered house, and yes, it's listed."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:23",
+   "text": "So the building is under heritage protection. Did you speak to the monument office already?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:32",
+   "text": "Yes, they said solar is possible on the back roof only, not visible from the street."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:38",
+   "text": "Understood. What size are you hoping for?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:46",
+   "text": "Something small, maybe five to seven kilowatt peak. I mostly want the heat pump."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:52",
+   "text": "When should it happen?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:58",
+   "text": "In four to six months. The permit will take time anyway."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:04",
+   "text": "Do you own the house alone?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:12",
+   "text": "It's a community of heirs, my brother and I. He agrees, I have it in writing."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:22",
+   "text": "Scaffolding at the back is difficult, the garden slopes down. We may need a special scaffold."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:28",
+   "text": "The old roofer used a lift, maybe that's an option."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:34",
+   "text": "The back roof is about forty-five degrees, slate covering."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:40",
+   "text": "Yes, natural slate, renewed in 2004."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:47",
+   "text": "The meter is in the cellar on an old wooden board with screw-in fuses."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:53",
+   "text": "It works fine, we never had problems."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:08",
+   "text": "For solar and a heat pump the meter cabinet will have to be replaced, I'm afraid. The board has no free space and the fuses are outdated."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:14",
+   "text": "If it has to be done, then it has to be done."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:24",
+   "text": "Heating is oil, from 1995, with the tanks in the cellar. Hot water comes from the boiler too?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:30",
+   "text": "Yes, from the oil boiler. There's no solar thermal system."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:41",
+   "text": "The cellar stairs are narrow: sixty-eight centimetres wide and the beam is at one metre seventy-two."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:48",
+   "text": "Oh, that's tight. The old oil tanks came in through the window."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:58",
+   "text": "The outdoor unit would stand in the courtyard. The neighbour's barn is about four metres away."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:04",
+   "text": "Four metres, yes, and they're sensitive about noise."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:03:10",
+   "text": "Have you got other offers?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:16",
+   "text": "No, you're the first."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:03:22",
+   "text": "Smart energy management?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:28",
+   "text": "No, I don't need gadgets. Keep it simple."
+  }
+ ]
+}

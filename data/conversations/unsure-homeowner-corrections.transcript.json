@@ -1,0 +1,154 @@
+{
+ "segments": [
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:10",
+   "text": "Hi Mrs. Novak, thanks for showing me around. Let's start with the roof. Do you know the pitch?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:16",
+   "text": "Thirty degrees maybe? I really don't know."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:25",
+   "text": "I have the roofer's invoice from 2011 here on the table, it says thirty-eight degrees."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:31",
+   "text": "Then it's thirty-eight, the invoice is right."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:37",
+   "text": "And the tiles?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:45",
+   "text": "They're the flat ones, I think. Or the beaver tails? My husband would know."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:52",
+   "text": "From the garden they look like beaver tails, the round-ended ones."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:58",
+   "text": "Yes, beaver tails, now I remember."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:04",
+   "text": "Is there an existing solar system or a balcony kit?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:15",
+   "text": "No. Well, actually, my son put a balcony plug-in panel on the garage last year. Eight hundred watts."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:23",
+   "text": "So there is an existing PV system, a balcony kit with 800 watts from last year."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:29",
+   "text": "Do you have two meters?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:36",
+   "text": "Yes, one for the house and one for the old night storage heaters."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:42",
+   "text": "Should we merge them?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:48",
+   "text": "If it saves the meter fee, yes, merge them."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:06",
+   "text": "Meter numbers: the house meter is one E S Y, one one, two two, three three, four four. The heating meter is one E S Y, five five, six six, seven seven, eight eight."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:12",
+   "text": "Hot water?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:23",
+   "text": "From a big electric boiler in the basement. Or is it the gas? No, electric, the gas was removed in 2016."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:30",
+   "text": "The basement door is seventy-five centimetres wide, two metres high."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:36",
+   "text": "Where could the outdoor unit go?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:45",
+   "text": "In the front yard, next to the hedge. The neighbour is far, fifteen metres or so."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:51",
+   "text": "I measured eleven metres to the neighbour's house."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:57",
+   "text": "Smart energy management?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:03",
+   "text": "Not sure. What does it cost?"
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:03:10",
+   "text": "We'll put it in the offer as an option. When should the project happen?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:16",
+   "text": "Six to twelve months, we need to save up first."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:03:22",
+   "text": "Any other offers?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:28",
+   "text": "No."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:03:34",
+   "text": "Is the house listed?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:40",
+   "text": "No. It's a normal semi-detached house from 1964."
+  }
+ ]
+}

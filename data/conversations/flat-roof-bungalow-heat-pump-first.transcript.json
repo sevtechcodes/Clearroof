@@ -1,0 +1,144 @@
+{
+ "segments": [
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:06",
+   "text": "Hello Mr. and Mrs. Demir. You said the gas boiler broke?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:14",
+   "text": "Last week. We have a rental heater now. We need a heat pump as soon as possible."
+  },
+  {
+   "speaker": "Homeowner (partner)",
+   "timestamp": "00:00:20",
+   "text": "And solar on the flat roof, if it's not too expensive."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:26",
+   "text": "How big should the solar system be?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:32",
+   "text": "Seven to ten kilowatt peak, the other company said."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:38",
+   "text": "So you have a competing offer?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:44",
+   "text": "Yes, from Berlin Solar, last month. Only solar, no heat pump."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:50",
+   "text": "Is the bungalow listed?"
+  },
+  {
+   "speaker": "Homeowner (partner)",
+   "timestamp": "00:00:56",
+   "text": "No, it's from 1978, nothing special."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:02",
+   "text": "You own it together?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:08",
+   "text": "Yes, both of us."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:19",
+   "text": "The roof is flat with gravel, about three degrees. Scaffolding is easy, the house is single storey."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:25",
+   "text": "The roof was sealed again in 2019."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:33",
+   "text": "Tile type doesn't really apply, it's a flat roof with bitumen and gravel."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:41",
+   "text": "The meter cabinet is in the hallway. It's from the seventies, no free space."
+  },
+  {
+   "speaker": "Homeowner (partner)",
+   "timestamp": "00:01:48",
+   "text": "The electrician said we'd need a new one for the heat pump anyway."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:58",
+   "text": "Hot water: you have an electric instantaneous water heater in the bathroom and one in the kitchen?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:04",
+   "text": "Yes, two small electric heaters. No tank."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:13",
+   "text": "The way to the technical room is easy: the door is ninety centimetres, no stairs."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:20",
+   "text": "The outdoor unit could go in the back garden. How far is the neighbour?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:26",
+   "text": "Maybe ten metres?"
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:32",
+   "text": "I measured six metres twenty to the neighbour's terrace."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:38",
+   "text": "Oh, closer than I thought."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:44",
+   "text": "Do you want smart energy management?"
+  },
+  {
+   "speaker": "Homeowner (partner)",
+   "timestamp": "00:02:50",
+   "text": "Yes, if the heat pump can run on solar power, yes."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:58",
+   "text": "Reduced grid fees, paragraph fourteen a, module two with a separate meter?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:04",
+   "text": "Module two sounds good, the cheaper tariff."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:03:18",
+   "text": "Then we need a second meter for the heat pump. Meter number for the house: one A P A, five five, three two, one nine, zero zero."
+  }
+ ]
+}

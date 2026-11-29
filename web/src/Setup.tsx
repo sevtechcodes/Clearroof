@@ -22,8 +22,16 @@ const caseTitle = (c: string) =>
 const caseSub = (c: string) => CASE_NAMES[caseKey(c)]?.[1];
 
 /** Dropdown label for a checklist / transcript file in data/. */
+const CONVERSATION_NAMES: Record<string, string> = {
+  "wallbox-battery-new-build": "Wallbox & battery · new build 2015",
+  "heritage-half-timbered-house": "Listed half-timbered house · oil heating",
+  "flat-roof-bungalow-heat-pump-first": "Flat-roof bungalow · heat pump first",
+  "unsure-homeowner-corrections": "Unsure homeowner · the invoice beats guesses",
+};
 const fileLabel = (p: string) => {
   if (/reonic\/checklist\//.test(p)) return "Reonic example checklist";
+  const conv = p.match(/^conversations\/([^/]+)\.transcript\.json$/);
+  if (conv) return CONVERSATION_NAMES[conv[1]] ?? conv[1].replace(/-/g, " ");
   const t = p.match(/transcript-(\d+)\.json$/);
   if (t) return `Reonic conversation ${t[1]}`;
   const m = p.match(/cases\/([^/]+)\//);
@@ -358,11 +366,20 @@ export default function Setup({ onCreated, mode = "visits" }: { onCreated: (id: 
                   ))}
                 </optgroup>
               )}
-              {!!samples?.transcripts.length && (
-                <optgroup label="Samples">
-                  {pickTranscripts(samples.transcripts).map((t) => <option key={t} value={"sample:" + t}>{fileLabel(t)}</option>)}
-                </optgroup>
-              )}
+              {(
+                [
+                  ["Reonic's real conversations", (t: string) => t.startsWith("reonic/")],
+                  ["More example visits", (t: string) => t.startsWith("conversations/")],
+                  ["Test visits (with photos)", (t: string) => t.startsWith("cases/")],
+                ] as const
+              ).map(([label, test]) => {
+                const group = pickTranscripts(samples?.transcripts ?? []).filter(test);
+                return group.length ? (
+                  <optgroup key={label} label={label}>
+                    {group.map((t) => <option key={t} value={"sample:" + t}>{fileLabel(t)}</option>)}
+                  </optgroup>
+                ) : null;
+              })}
             </select>
             {selectedSaved && !transcriptText.trim() && (
               <div className="conv-preview">

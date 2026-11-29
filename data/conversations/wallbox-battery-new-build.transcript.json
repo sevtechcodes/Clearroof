@@ -1,0 +1,154 @@
+{
+ "segments": [
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:08",
+   "text": "Thanks for having me, Mr. Okafor. You mentioned solar, a battery and a wallbox?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:18",
+   "text": "Exactly. We bought the electric car in spring, and we want to charge it with our own power."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:24",
+   "text": "What size were you thinking of for the solar system?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:37",
+   "text": "As much as fits on the roof, really. The neighbour has twelve kilowatt peak, we'd like something like that, ten to fifteen."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:47",
+   "text": "And would you like smart energy management, so the car and the battery charge when the sun shines?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:00:53",
+   "text": "Yes, definitely, that's the whole point."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:00:59",
+   "text": "When should the project be carried out?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:05",
+   "text": "In two to three months would be perfect, before the summer."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:11",
+   "text": "Have you received other offers yet?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:18",
+   "text": "One, from a company in Leipzig, but it didn't include the battery."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:24",
+   "text": "The house is from 2015, right? Is it a listed building?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:30",
+   "text": "No, no heritage protection, it's a normal new-build area."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:36",
+   "text": "And you own the house?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:42",
+   "text": "Yes, it's ours, no mortgage problems either."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:01:49",
+   "text": "Scaffolding at the front should be fine, the driveway is wide enough."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:01:57",
+   "text": "Yes, the scaffolders can use the driveway, we'll park the cars on the street."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:08",
+   "text": "I measured the roof pitch with the app: thirty-five degrees. And these are concrete tiles, Frankfurt pans."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:15",
+   "text": "Right, grey concrete tiles, the builder called them Frankfurt pans."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:27",
+   "text": "The meter cabinet is in the utility room. It's a modern cabinet with a free meter space, so no replacement needed."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:34",
+   "text": "Good to hear. The electrician said the same when we got the car."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:44",
+   "text": "Meter number, I'll read it off: one E B Z, zero one, two two, four five, six seven, eight nine."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:02:52",
+   "text": "Hot water comes from the gas condensing boiler with a storage tank, correct?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:02:59",
+   "text": "Yes, a 150 litre tank next to the boiler. No solar thermal on the roof."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:03:12",
+   "text": "For the heat pump later: the narrowest passage to the utility room is the door, eighty centimetres wide, two metres high."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:03:21",
+   "text": "The outdoor unit could go on the east side; the next house is about nine metres away."
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:27",
+   "text": "Nine, maybe ten, there's the garage in between."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:03:33",
+   "text": "Do you want the reduced grid fees under paragraph fourteen a?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:40",
+   "text": "Whatever saves money. Module one, I think the electrician said."
+  },
+  {
+   "speaker": "Consultant",
+   "timestamp": "00:03:46",
+   "text": "Any other wishes?"
+  },
+  {
+   "speaker": "Homeowner",
+   "timestamp": "00:03:55",
+   "text": "The wallbox should be in the garage, eleven kilowatts, and an app to see the battery."
+  }
+ ]
+}
