@@ -402,13 +402,24 @@ export default function VisitView({ id }: { id: string }) {
                 <div className="ov-step-label"><span>2</span> Share</div>
                 <div className="ov-actions">
                 <a
-                  className={"btn ghost" + (running || v.status === "error" ? " disabled" : "")}
+                  className={"report-cta" + (running || v.status === "error" ? " disabled" : "")}
                   href={`?visit=${encodeURIComponent(v.id)}&report=1`}
                   target="_blank"
                   rel="noreferrer"
-                  title="A printable report for the planner (save as PDF)"
+                  title="Open the planner report: review, correct, approve, save as PDF"
                 >
-                  📄 Planner report
+                  <span className="rc-icon">📄</span>
+                  <span className="rc-text">
+                    <b>Planner report</b>
+                    <span>Review, approve and save as PDF</span>
+                  </span>
+                  {(() => {
+                    const ap = v.approvals ?? [];
+                    const final = (["consultant", "planner"] as const).every((r) => ap.some((a) => a.role === r && a.valid));
+                    const some = ap.some((a) => a.valid);
+                    return <span className={"rc-state " + (final ? "final" : some ? "part" : "draft")}>{final ? "✓ Final" : some ? "1 of 2 approved" : "Draft"}</span>;
+                  })()}
+                  <span className="rc-go">→</span>
                 </a>
                 <button className="btn ghost" disabled={running || v.status === "error"} onClick={exportJson} title="The filled checklist in Reonic's format (item and option ids), with evidence and findings">
                   ⬇ Export for Reonic (JSON)

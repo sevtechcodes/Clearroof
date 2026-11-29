@@ -116,18 +116,18 @@ export default function Report({ id }: { id: string }) {
               {v.checklist.name} · {v.photos.length} photo{v.photos.length === 1 ? "" : "s"} · conversation {v.transcript.length} lines
             </div>
           </div>
-          <div className="rp-score">
+          <div className="rp-score" style={{ "--pct": pct } as React.CSSProperties}>
             <b>{pct}%</b>
             <span>answered with evidence</span>
           </div>
         </header>
 
         <section className="rp-kpis">
-          <div><b>{answered}</b><span>answered</span></div>
-          <div className={count("conflict") ? "warn" : ""}><b>{count("conflict")}</b><span>conflicts</span></div>
-          <div><b>{count("needs_human")}</b><span>to check</span></div>
-          <div className={count("missing") ? "bad" : ""}><b>{count("missing")}</b><span>missing</span></div>
-          <div className={critical.length ? "bad" : ""}><b>{critical.length}</b><span>critical findings</span></div>
+          <div className="ok"><b>{answered}</b><span>answered</span></div>
+          <div className={count("conflict") ? "warn" : "zero"}><b>{count("conflict")}</b><span>conflicts</span></div>
+          <div className={count("needs_human") ? "info" : "zero"}><b>{count("needs_human")}</b><span>to check</span></div>
+          <div className={count("missing") ? "bad" : "zero"}><b>{count("missing")}</b><span>missing</span></div>
+          <div className={critical.length ? "bad" : "zero"}><b>{critical.length}</b><span>critical findings</span></div>
         </section>
 
         {critical.length > 0 && (
@@ -216,7 +216,7 @@ export default function Report({ id }: { id: string }) {
                               </>
                             )}
                           </td>
-                          <td className="s">{STATUS[r.status] ?? r.status}</td>
+                          <td className="s"><span className={"rp-pill " + r.status}>{STATUS[r.status] ?? r.status}</span></td>
                           <td className="e">
                             {r.evidence.slice(0, 2).map((e, k) => (
                               <div key={k}>{evidence(e)}</div>
