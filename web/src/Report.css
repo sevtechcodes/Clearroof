@@ -165,3 +165,9 @@
   .rp-kpis { grid-template-columns: repeat(2, 1fr); }
   .rp-head { flex-wrap: wrap; }
 }
+.rp-open-grid { display: grid; gap: 12px; }
+.rp-open-col h4 { margin: 4px 0 6px; font-size: 12.5px; color: #344054; }
+.rp-open-col h4 b { margin-left: 4px; font-size: 11px; background: #eef0f6; color: #5b6478; padding: 1px 7px; border-radius: 999px; }
+.rp-photo-asks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-photo-asks li { font-size: 11.5px; background: #f4f6fb; border: 1px solid #e3e7f0; border-radius: 999px; padding: 3px 10px; }
+.rp-photo-asks.team li { background: #fff8ec; border-color: #f6e2bd; }

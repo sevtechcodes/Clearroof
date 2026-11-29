@@ -4,6 +4,7 @@ import { blockName, sectionName } from "./sectionNames";
 import { api, Approval, Evidence, Item, ItemResult, Visit } from "./api";
 import { humanize, lineLabel, photoName } from "./VisitView";
 import { sectionStatus } from "./ZonePanel";
+import { openItems } from "./questions";
 
 type R = ItemResult & { ask?: string; hidden?: boolean };
 const ANSWERABLE = new Set(["Radio", "Checkbox", "Freetext", "Image"]);
@@ -81,7 +82,7 @@ export default function Report({ id }: { id: string }) {
   const pct = live.length ? Math.round((answered / live.length) * 100) : 0;
   const critical = v.result.flags.filter((f) => f.level === "high");
   const other = v.result.flags.filter((f) => f.level !== "high" && f.kind !== "missing");
-  const asks = live.filter((i) => results[i.id].ask && results[i.id].status === "missing");
+  const open3 = openItems(v);
   const H = (t: string) => humanize(v, t);
   const evidence = (e: Evidence) =>
     e.type === "transcript" ? `${lineLabel(v, e.segment)}: “${e.quote}”` : e.type === "photo" ? photoName(v, e.file) : "Confirmed by the consultant";
@@ -145,14 +146,41 @@ export default function Report({ id }: { id: string }) {
           </section>
         )}
 
-        {asks.length > 0 && (
+        {(open3.homeowner.length > 0 || open3.photo.length > 0 || open3.team.length > 0) && (
           <section className="rp-block">
-            <h2>Open questions for the homeowner</h2>
-            <ul className="rp-asks">
-              {asks.map((i) => (
-                <li key={i.id}>☐ {results[i.id].ask}</li>
-              ))}
-            </ul>
+            <h2>Still open</h2>
+            <div className="rp-open-grid">
+              {open3.homeowner.length > 0 && (
+                <div className="rp-open-col">
+                  <h4>💬 Questions for the homeowner <b>{open3.homeowner.length}</b></h4>
+                  <ul className="rp-asks">
+                    {open3.homeowner.map((q) => (
+                      <li key={q.item.id}>☐ {q.text}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {open3.photo.length > 0 && (
+                <div className="rp-open-col">
+                  <h4>📷 Photos still needed <b>{open3.photo.length}</b></h4>
+                  <ul className="rp-photo-asks">
+                    {open3.photo.map((q) => (
+                      <li key={q.item.id}>{q.text}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {open3.team.length > 0 && (
+                <div className="rp-open-col">
+                  <h4>🔧 For the consultant to check on site <b>{open3.team.length}</b></h4>
+                  <ul className="rp-photo-asks team">
+                    {open3.team.map((q) => (
+                      <li key={q.item.id}>{q.text}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           </section>
         )}
 

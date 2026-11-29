@@ -3,6 +3,7 @@ import { api, ItemResult, Visit } from "./api";
 import "./FollowUp.css";
 import VoiceInterview from "./VoiceInterview";
 import { PhotoLibrary } from "./PhotoLibrary";
+import { askerOf } from "./questions";
 
 /**
  * "Fill the gaps": everything the visit still lacks, grouped into photos to take,
@@ -11,7 +12,7 @@ import { PhotoLibrary } from "./PhotoLibrary";
  */
 
 type R = ItemResult & { ask?: string; hidden?: boolean };
-export type FollowUpLine = { itemId: string; text: string; detail?: string };
+export type FollowUpLine = { itemId: string; text: string; detail?: string; team?: boolean };
 export type FollowUpList = { photos: FollowUpLine[]; questions: FollowUpLine[]; confirm: FollowUpLine[] };
 
 const SKIP_TYPES = new Set(["Title", "Description", "Signature"]);
@@ -19,18 +20,27 @@ const SKIP_TYPES = new Set(["Title", "Description", "Signature"]);
 export function buildFollowUp(v: Visit): FollowUpList {
   const results = (v.result?.items ?? {}) as Record<string, R>;
   const out: FollowUpList = { photos: [], questions: [], confirm: [] };
+  // Reonic's checklist repeats some questions (solar and heat pump parts): list each one once.
+  const seen = new Set<string>();
+  const once = (k: string) => (seen.has(k) ? false : (seen.add(k), true));
+  const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9äöüß]+/g, " ").trim();
   for (const it of v.checklist.items) {
     const r = results[it.id];
     if (!r || r.hidden || r.source === "human" || SKIP_TYPES.has(it.type)) continue;
+    const who = askerOf(it);
+    if (who === "skip") continue;
     if (it.type === "Image") {
-      if (r.status === "missing") out.photos.push({ itemId: it.id, text: it.label, detail: "No photo yet" });
+      if (r.status === "missing" && once(`p:${key(it.label)}`)) out.photos.push({ itemId: it.id, text: it.label, detail: "No photo yet" });
       else if (r.status === "needs_human") {
         const files = Array.isArray(r.value) ? (r.value as string[]) : [];
         const issues = [...new Set(files.flatMap((f) => v.triage[f]?.quality.issues ?? []))];
         out.photos.push({ itemId: it.id, text: it.label, detail: issues.length ? `Retake: ${issues.join(", ")}` : "Retake: current photo is not usable" });
       }
     } else if (r.status === "missing") {
-      out.questions.push({ itemId: it.id, text: r.ask || it.label, detail: r.ask ? it.label : undefined });
+      if (!once(`q:${key(it.label)}`)) continue;
+      // Things the consultant decides or measures on site are not asked of the homeowner.
+      if (who === "team") out.confirm.push({ itemId: it.id, text: it.label, detail: "Check on site (consultant)", team: true });
+      else out.questions.push({ itemId: it.id, text: r.ask || it.label, detail: r.ask ? it.label : undefined });
     } else if (r.status === "conflict") {
       out.confirm.push({ itemId: it.id, text: it.label, detail: "Photo and conversation disagree" });
     } else if (r.status === "needs_human") {
@@ -60,9 +70,10 @@ function composeEmail(v: Visit, list: FollowUpList, who: Who) {
       list.questions.forEach((q) => lines.push(`  • ${q.text}`));
       lines.push("");
     }
-    if (list.confirm.length) {
+    const toConfirm = list.confirm.filter((c) => !c.team);
+    if (toConfirm.length) {
       lines.push("Please confirm (we were not sure we understood correctly):");
-      list.confirm.forEach((c) => {
+      toConfirm.forEach((c) => {
         const r = v.result?.items[c.itemId];
         const val = r && r.value != null && r.value !== "" && !(Array.isArray(r.value) && !r.value.length) ? (Array.isArray(r.value) ? r.value.join(", ") : String(r.value)) : "";
         const q = c.text.trim().replace(/[:.]$/, "");
@@ -84,7 +95,7 @@ function composeEmail(v: Visit, list: FollowUpList, who: Who) {
     sec("Answers to confirm", list.confirm);
     lines.push("Sent from ClearRoof");
   }
-  const n = total(list);
+  const n = who === "homeowner" ? list.photos.length + list.questions.length + list.confirm.filter((c) => !c.team).length : total(list);
   const subject = who === "homeowner" ? `A few details to finish your plan${place}` : `Site visit${place}: ${n} item${n === 1 ? "" : "s"} to complete`;
   return { subject, body: lines.join("\n"), n };
 }
@@ -174,7 +185,7 @@ export function FollowUpDialog({ v, list, onClose, onJump }: { v: Visit; list: F
               🎙 Ask by voice
             </button>
           )}
-          {group("✔", "Answers to confirm", "Conflicts and answers with weak evidence", list.confirm)}
+          {group("✔", "To confirm or check on site", "Conflicts, weak evidence, and what the consultant decides or measures", list.confirm)}
           {!total(list) && <p className="muted">🎉 Nothing left. The record is complete.</p>}
         </div>
 
