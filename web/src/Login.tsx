@@ -190,7 +190,7 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
 const DEMO_ROWS: { q: string; a: string; kind: "ok" | "conflict" | "risk" | "missing"; src: string }[] = [
   { q: "Desired system size", a: "7–10 kWp", kind: "ok", src: "💬 line 4" },
   { q: "Roof covering", a: "Fibre cement · asbestos", kind: "risk", src: "📷 Photo 1" },
-  { q: "Meter cabinet", a: "Replace · homeowner says fine", kind: "conflict", src: "📷 vs 💬" },
+  { q: "Meter cabinet", a: "Replace", kind: "conflict", src: "📷 vs 💬 homeowner" },
   { q: "Hot water", a: "150 l tank", kind: "ok", src: "📷 Photo 4" },
   { q: "Competing offer", a: "No", kind: "ok", src: "✉ email" },
   { q: "House connection box", a: "Photo missing", kind: "missing", src: "ask on site" },

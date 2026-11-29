@@ -101,35 +101,44 @@
 
 /* ---------- sign-in: a checklist filling itself ---------- */
 .auth-visual { position: relative; max-width: 560px; }
-.auth-checklist { position: absolute; z-index: 5; right: -36px; bottom: -28px; width: 300px; background: #fff; border-radius: 14px; padding: 10px 12px 8px; box-shadow: 0 24px 48px -20px rgba(13, 30, 90, 0.55), 0 0 0 1px rgba(13, 21, 48, 0.06); font-size: 12px; color: #0d1530; }
+.auth-checklist { position: absolute; z-index: 5; right: -175px; bottom: calc(100% + 14px); width: 280px; background: #fff; border-radius: 14px; padding: 10px 12px 8px; box-shadow: 0 24px 48px -20px rgba(13, 30, 90, 0.55), 0 0 0 1px rgba(13, 21, 48, 0.06); font-size: 12px; color: #0d1530; }
 .acl-head { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 11.5px; color: #344054; margin-bottom: 6px; }
 .acl-dot { width: 8px; height: 8px; border-radius: 50%; background: #38d39f; box-shadow: 0 0 0 0 rgba(56, 211, 159, 0.6); animation: acl-pulse 1.6s ease-out infinite; }
 .acl-bar { margin-left: auto; width: 70px; height: 5px; border-radius: 999px; background: #eef0f6; overflow: hidden; }
 .acl-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3a4ff0, #38d39f); transform-origin: left; animation: acl-fill 9s linear infinite; }
 .acl-row { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid #f0f2f7; animation: acl-tick 9s infinite both; }
-.acl-mark { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 9.5px; font-weight: 800; color: #fff; background: #d6dae4; transition: background 0.2s; }
-.acl-q { color: #475467; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acl-mark { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 9.5px; font-weight: 800; color: #fff; background: var(--c); }
+.acl-q { color: #1d2433; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .acl-a { display: grid; justify-items: end; line-height: 1.15; }
 .acl-a b { font-size: 11.5px; white-space: nowrap; }
 .acl-a small { font-size: 9.5px; color: #8a92a6; }
 .acl-row.ok { --c: #0f8a5f; } .acl-row.conflict { --c: #d18a00; } .acl-row.risk { --c: #c62839; } .acl-row.missing { --c: #c62839; }
 .acl-row .acl-a b { color: var(--c); }
-/* each row: waiting → ticked (with its colour) → stays until the loop restarts */
-@keyframes acl-tick {
-  0%, 4% { opacity: 0.35; }
-  6%, 92% { opacity: 1; }
-  96%, 100% { opacity: 0.35; }
-}
+/* each row starts as a plain, muted checklist point; then, one by one, its icon pops in and its result appears */
+@keyframes acl-tick { 0%, 100% { opacity: 1; } }
 .acl-row .acl-mark { animation: acl-mark 9s infinite both; animation-delay: inherit; }
+.acl-row .acl-q { animation: acl-label 9s infinite both; animation-delay: inherit; }
 .acl-row .acl-a { animation: acl-answer 9s infinite both; animation-delay: inherit; }
-@keyframes acl-mark { 0%, 4% { background: #d6dae4; transform: scale(0.8); } 6% { background: var(--c); transform: scale(1.25); } 9%, 92% { background: var(--c); transform: scale(1); } 96%, 100% { background: #d6dae4; transform: scale(0.8); } }
-@keyframes acl-answer { 0%, 4% { opacity: 0; transform: translateX(6px); } 8%, 92% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; } }
+@keyframes acl-mark { 0%, 4% { opacity: 0; transform: scale(0.3); background: var(--c); } 6.5% { opacity: 1; transform: scale(1.25); background: var(--c); } 9%, 92% { opacity: 1; transform: scale(1); background: var(--c); } 96%, 100% { opacity: 0; transform: scale(0.3); background: var(--c); } }
+@keyframes acl-label { 0%, 4% { color: #a3abbd; } 8%, 92% { color: #1d2433; } 96%, 100% { color: #a3abbd; } }
+@keyframes acl-answer { 0%, 4% { opacity: 0; transform: translateX(8px); } 8%, 92% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: translateX(8px); } }
 @keyframes acl-fill { 0% { transform: scaleX(0); } 85% { transform: scaleX(1); } 100% { transform: scaleX(1); } }
 @keyframes acl-pulse { 0% { box-shadow: 0 0 0 0 rgba(56, 211, 159, 0.6); } 100% { box-shadow: 0 0 0 8px rgba(56, 211, 159, 0); } }
 @media (prefers-reduced-motion: reduce) {
-  .acl-row, .acl-row .acl-mark, .acl-row .acl-a, .acl-bar i, .acl-dot { animation: none; }
+  .acl-row, .acl-row .acl-mark, .acl-row .acl-q, .acl-row .acl-a, .acl-bar i, .acl-dot { animation: none; }
   .acl-row .acl-mark { background: var(--c); }
 }
-@media (max-width: 1100px) { .auth-checklist { right: 12px; bottom: 12px; width: 270px; } }
+@media (max-width: 1100px) { .auth-checklist { right: 0; width: 260px; } }
 @media (max-width: 960px) { .auth-checklist { position: static; width: auto; margin-top: 4px; } }
 @media (min-width: 961px) { .auth-visual { max-width: min(560px, 62vh); } }
+/* shorter laptop screens: less room above the picture, so the card gets a little smaller */
+@media (min-width: 961px) and (max-height: 860px) { .auth-checklist { transform: scale(0.84); transform-origin: bottom right; } }
+@media (min-width: 961px) and (max-height: 720px) { .auth-checklist { transform: scale(0.72); } }
+/* frosted glass: picks up the sky behind it */
+.auth-checklist { background: rgba(255, 255, 255, 0.5); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); border: 1px solid rgba(255, 255, 255, 0.75); box-shadow: 0 24px 48px -24px rgba(20, 60, 140, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8); }
+.acl-head { color: #1e3a6e; }
+.acl-bar { background: rgba(255, 255, 255, 0.6); }
+.acl-row { border-top-color: rgba(255, 255, 255, 0.65); }
+.acl-a small { color: #4f6a9a; }
+@keyframes acl-label { 0%, 4% { color: #6f86b3; } 8%, 92% { color: #0f2350; } 96%, 100% { color: #6f86b3; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .auth-checklist { background: rgba(240, 246, 255, 0.95); } }
