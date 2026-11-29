@@ -520,7 +520,7 @@ The runtime service account can only read its own secrets and read/write its own
 
 ## Security
 
-ClearRoof handles customer photos and conversations, so we scanned it with **Aikido** from the start and fixed every finding in code.
+ClearRoof handles customer photos and conversations, so we scanned it with **Aikido** from the start and fixed every finding we could in code.
 
 - Strict **Content-Security-Policy** and security headers (helmet). `x-powered-by` is disabled.
 - **Rate limits**, tighter on endpoints that trigger paid AI calls.
@@ -531,6 +531,7 @@ ClearRoof handles customer photos and conversations, so we scanned it with **Aik
 - **Paid voice API.** The text ClearRoof speaks is composed on the server from the visit, never sent by the browser, and capped in length.
 - **Secrets** live only in `.env` (git-ignored). The full git history contains no keys.
 - `npm audit`: **0 vulnerabilities**.
+- **Final Aikido scan:** 1 open issue (Low: `raw-body` DoS, a transitive Express 5 dependency with no compatible fixed version yet, mitigated by body limits and rate limits), 6 issues solved. No critical, high or medium findings.
 
 Full report, including each Aikido finding, the fix and how we verified it: **[docs/security/AIKIDO.md](docs/security/AIKIDO.md)**.
 

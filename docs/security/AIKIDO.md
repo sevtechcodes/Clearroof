@@ -13,7 +13,10 @@ ClearRoof handles photos and conversations from customers' homes, so security wa
 
 | # | Finding | Severity | Type | Status |
 |---|---|---|---|---|
-| 1 | Path traversal attack possible via Express.js `sendFile()` | 🔴 Critical (score 90) | SAST | ✅ Fixed in [`63f4a67`](https://github.com/sevtechcodes/Clearroof/commit/63f4a67); waiting for re-scan |
+| 1 | Path traversal attack possible via Express.js `sendFile()` | 🔴 Critical (score 90) | SAST | ✅ Fixed in [`63f4a67`](https://github.com/sevtechcodes/Clearroof/commit/63f4a67); resolved by Aikido |
+| 2 | `dangerouslySetInnerHTML` in React (`Drawing.tsx`) | 🟠 High | SAST | ✅ Fixed in [`c3e9bea`](https://github.com/sevtechcodes/Clearroof/commit/c3e9bea); resolved by Aikido |
+| 3 | `actions/checkout` persists Git credentials (`ci.yml`) | 🟢 Low | CI | ✅ Fixed in [`c3e9bea`](https://github.com/sevtechcodes/Clearroof/commit/c3e9bea); resolved by Aikido |
+| 4 | `raw-body` 3.0.2: DoS | 🟢 Low | SCA (transitive) | ⚠️ Open: no fixed version Express 5 can load yet; mitigated (see below) |
 
 ## Timeline (Saturday, 28 Nov 2026)
 
@@ -107,7 +110,7 @@ We tested against the running server after the fix:
 | `PATCH /api/visits/<id>/items/__proto__` (prototype pollution) | rejected | ✅ 400 |
 | Normal demo flow: create visit, sample photos, test photos | works | ✅ |
 
-**Status:** ✅ fixed in code and verified locally. ⏳ Waiting for Aikido's re-scan to mark it resolved.
+**Status:** ✅ fixed in code, verified locally and resolved by Aikido's re-scan.
 
 ---
 
@@ -141,6 +144,15 @@ Aikido workspace `sevtechcodes`, repository **Clearroof**, branch `main`: **3 op
   <img src="aikido-scan-1216-end.jpg" alt="Aikido issues list end: ci.yml checkout finding Low, no more issues to show" width="260">
 </p>
 
-### Final scan of the latest commit
+### Final scan of the latest code (after c3e9bea)
 
-> ⏳ *To be added: screenshot of Aikido's re-scan after c3e9bea, showing the repository name and the remaining findings.*
+Aikido workspace `sevtechcodes`, repository **Clearroof**, branch `main`: **1 open issue (Low), 6 issues solved today**. No critical, high or medium findings remain.
+
+<img src="aikido-scan-final.jpg" alt="Aikido repository detail for Clearroof on main: 1 issue, 6 issues solved today; the only open issue is raw-body, Attacker can trigger DOS-attack, Low" width="300">
+
+**The remaining Low finding: `raw-body` 3.0.2 (DoS)**
+
+- It is not in our code: Express 5 pulls it in (`express` → `body-parser` 2.4 → `raw-body` 3.0.2).
+- The only fixed release, `raw-body` 4.0, is an ES module; `body-parser` loads it with `require()`, so forcing it would break every request body (uploads, JSON). No fixed 3.x release exists.
+- Mitigations in place: strict body limits on every route (1 MB JSON, 5–25 MB audio, 30 MB per upload request), rate limits (20/min on paid AI routes, 600/min on `/api`), and Cloud Run's 32 MB request cap.
+- We will update as soon as `body-parser` ships with a fixed `raw-body`.
