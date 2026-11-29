@@ -598,6 +598,7 @@ app.post("/api/visits/:id/voice", aiLimiter, express.raw({ type: ["audio/*", "ap
   const v = await getVisit(visitId(req.params.id));
   if (!v) return res.status(404).json({ error: "Not found" });
   if (v.status === "running") return res.status(409).json({ error: "Pipeline is running" });
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "No audio received." });
   try {
     const text = await transcribe(req.body as Buffer, String(req.headers["content-type"] ?? "audio/wav"), String(req.query.lang ?? "en"));
     if (!text) return res.status(422).json({ error: "No speech recognised. Try again a bit closer to the mic." });
@@ -655,4 +656,9 @@ syncSampleData(DATA_DIR).then(
 );
 
 const port = Number(process.env.PORT ?? 8787);
+// Fail closed: a production server never starts without sign-in (a missing GOOGLE_CLIENT_ID would open every route).
+if (process.env.NODE_ENV === "production" && !authEnabled() && process.env.ALLOW_OPEN_ACCESS !== "1") {
+  console.error("Refusing to start: GOOGLE_CLIENT_ID is not set in production, so there would be no login. Set it, or ALLOW_OPEN_ACCESS=1 on purpose.");
+  process.exit(1);
+}
 app.listen(port, () => console.log(`ClearRoof API on http://localhost:${port} (model: ${process.env.GEMINI_MODEL || "gemini-4-neon"})`));
