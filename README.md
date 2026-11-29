@@ -13,7 +13,9 @@
 | 🧭 **5 steps** | photos → conversation → cross-check → deterministic validation → "why it matters", not one giant prompt ([Technical depth](#technical-depth)) |
 | ⏱ **< 1 min** | from photos and a 30-minute conversation to Reonic's full 78-item checklist (sections run in parallel); corrections afterwards are instant |
 
-**🎬 Demo video (2 min):** [ClearRoof-demo.mp4](docs/pitch/ClearRoof-demo.mp4)
+[![ClearRoof 2-minute demo video: click to play](docs/images/demo-video.jpg)](docs/pitch/ClearRoof-demo.mp4)
+
+**▶ [Watch the 2-minute demo video](docs/pitch/ClearRoof-demo.mp4)** (click the image or the link to play it)
 
 **▶ Live demo:** [clearroof-852465351804.europe-west3.run.app](https://clearroof-852465351804.europe-west3.run.app). Sign in with any Google account; your visits are private to you.
 
