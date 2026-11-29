@@ -17,6 +17,7 @@ import { Photo, Visit } from "./types.js";
 import { speak, transcribe } from "./voice.js";
 import { askText, briefing } from "./briefing.js";
 import { parseEmail } from "./email.js";
+import { ChecklistEntry, deleteSaved, listSaved, preview, readSaved, saveChecklist, summarize, validChecklistFile } from "./checklists.js";
 import { dropLiveSession, LIVE_SPEAKER, liveAppend, liveCheck, liveSession, liveState, validSession } from "./live.js";
 import { cachedDrawing, f13Enabled, queueAllDrawings, queueDrawing } from "./f13.js";
 
@@ -121,6 +122,76 @@ const safeData = (rel: string) => {
 };
 
 app.get("/api/samples", async (_req, res) => res.json(await samples()));
+/* ---------- checklist library ---------- */
+
+/** The app's own checklists, one entry per distinct file content (copies in every test case are listed once). */
+async function sampleChecklists(): Promise<(ChecklistEntry & { file: string })[]> {
+  const files = (await samples()).checklists.sort((a, b) => Number(/^reonic\/checklist\//.test(b)) - Number(/^reonic\/checklist\//.test(a)));
+  const seen = new Set<string>();
+  const out: (ChecklistEntry & { file: string })[] = [];
+  for (const file of files) {
+    try {
+      const text = await fs.readFile(safeData(file), "utf8");
+      const hash = crypto.createHash("sha1").update(text).digest("hex");
+      if (seen.has(hash)) continue;
+      seen.add(hash);
+      const reonic = file.startsWith("reonic/");
+      const name = reonic ? "Reonic example checklist" : /^cases\//.test(file) ? "ClearRoof test checklist (short)" : path.basename(file, ".json");
+      out.push({ id: `sample:${file}`, file, name, source: reonic ? "reonic" : "test", ...summarize(normalizeChecklist(JSON.parse(text), name)) });
+    } catch {
+      /* skip unreadable sample */
+    }
+  }
+  return out;
+}
+
+app.get("/api/checklists", async (req, res) => {
+  const [samplesList, mine] = await Promise.all([sampleChecklists(), listSaved(userOf(req))]);
+  res.json([...samplesList.map(({ file: _f, ...e }) => e), ...mine]);
+});
+
+/** Sections and questions of one checklist, for the library preview. */
+app.get("/api/checklists/preview", async (req, res) => {
+  const id = String(req.query.id ?? "");
+  let raw: unknown, name = "checklist";
+  if (id.startsWith("sample:")) {
+    const s = (await sampleChecklists()).find((x) => x.id === id);
+    if (!s) return res.status(404).json({ error: "Not found" });
+    raw = JSON.parse(await fs.readFile(safeData(s.file), "utf8"));
+    name = s.name;
+  } else if (id.startsWith("mine:")) {
+    const saved = await readSaved(userOf(req), id.slice(5));
+    if (!saved) return res.status(404).json({ error: "Not found" });
+    raw = saved.raw;
+    name = saved.name;
+  } else return res.status(400).json({ error: "Invalid id" });
+  const c = normalizeChecklist(raw, name);
+  res.json({ id, name, ...summarize(c), sections: preview(c) });
+});
+
+/** Upload a checklist (JSON text) into the person's library. */
+app.post("/api/checklists", async (req, res) => {
+  const text = typeof req.body?.text === "string" ? req.body.text : "";
+  if (!text.trim()) return res.status(400).json({ error: "The file is empty." });
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return res.status(400).json({ error: "This is not a JSON file. Upload the checklist as .json." });
+  }
+  try {
+    res.json(await saveChecklist(userOf(req), String(req.body?.name ?? ""), raw));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+
+app.delete("/api/checklists/:file", async (req, res) => {
+  if (!validChecklistFile(req.params.file)) return res.status(400).json({ error: "Invalid name" });
+  await deleteSaved(userOf(req), req.params.file);
+  res.json({ ok: true });
+});
+
 app.get("/api/data/*splat", (req, res) => {
   const splat = (req.params as { splat: string[] | string }).splat;
   const parts = (Array.isArray(splat) ? splat : String(splat).split("/")).map(safeSegment);
@@ -213,6 +284,11 @@ app.post("/api/visits", aiLimiter, sizeGuard, upload.fields([{ name: "photos" },
     if (files.checklistFile?.[0]) {
       checklistRaw = JSON.parse(files.checklistFile[0].buffer.toString("utf8"));
       checklistName = files.checklistFile[0].originalname;
+    } else if (body.checklist?.startsWith("mine:")) {
+      const saved = await readSaved(userOf(req), body.checklist.slice(5));
+      if (!saved) return res.status(400).json({ error: "That saved checklist was not found." });
+      checklistRaw = saved.raw;
+      checklistName = saved.name;
     } else if (body.checklist) {
       // Only checklists the app offers (not arbitrary files under data/, e.g. test answers).
       if (!(await samples()).checklists.includes(body.checklist)) return res.status(400).json({ error: "Unknown checklist." });

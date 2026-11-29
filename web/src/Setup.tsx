@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, Samples, SavedConversation, VisitSummary } from "./api";
+import { ChecklistLibrary, checklistFacts, SOURCE_LABEL } from "./ChecklistLibrary";
+import { api, ChecklistEntry, Samples, SavedConversation, VisitSummary } from "./api";
 import HouseMap from "./HouseMap";
 import VoiceNote, { toWav } from "./VoiceNote";
 import Camera from "./Camera";
@@ -29,18 +30,13 @@ const fileLabel = (p: string) => {
   if (m) return /checklist/.test(p) ? "ClearRoof test checklist (short)" : `Test conversation · ${caseTitle(m[1])}`;
   return p.split("/").pop()!.replace(/\.json$/, "");
 };
-/** One entry per distinct checklist: the Reonic one first, then a single copy of our short test checklist. */
-const pickChecklists = (all: string[]) => {
-  const reonic = all.filter((c) => /reonic\/checklist\//.test(c));
-  const test = all.find((c) => /^cases\//.test(c));
-  const other = all.filter((c) => !/cases\//.test(c) && !/reonic\/checklist\//.test(c));
-  return [...reonic, ...(test ? [test] : []), ...other];
-};
 const pickTranscripts = (all: string[]) => all.filter((t) => !/reonic\/cases\//.test(t));
 
 export default function Setup({ onCreated, mode = "visits" }: { onCreated: (id: string) => void; mode?: "visits" | "new" }) {
   const [samples, setSamples] = useState<Samples | null>(null);
   const [checklist, setChecklist] = useState("");
+  const [lists, setLists] = useState<ChecklistEntry[]>([]);
+  const [libOpenCl, setLibOpenCl] = useState(false);
   const [checklistFile, setChecklistFile] = useState<File | null>(null);
   const [conv, setConv] = useState(""); // "" | "sample:<path in data/>" | "saved:<name>.json"
   const [saved, setSaved] = useState<SavedConversation[]>([]);
@@ -65,8 +61,11 @@ export default function Setup({ onCreated, mode = "visits" }: { onCreated: (id: 
   useEffect(() => {
     api.samples().then((s) => {
       setSamples(s);
-      const first = pickChecklists(s.checklists)[0];
-      if (first) setChecklist(first); // Reonic's checklist first when it is available
+    }, (e) => setError(e.message));
+    // Checklist library: the app's checklists (Reonic's first) and your uploaded ones.
+    api.checklists().then((l) => {
+      setLists(l);
+      if (l[0]) setChecklist(l[0].id);
     }, (e) => setError(e.message));
     refreshSaved();
   }, []);
@@ -123,7 +122,7 @@ export default function Setup({ onCreated, mode = "visits" }: { onCreated: (id: 
     const fd = new FormData();
     if (visitName.trim()) fd.append("name", visitName.trim());
     if (checklistFile) fd.append("checklistFile", checklistFile);
-    else fd.append("checklist", checklist);
+    else fd.append("checklist", checklist.startsWith("sample:") ? checklist.slice(7) : checklist);
     if (transcriptText.trim()) {
       fd.append("transcriptText", transcriptText);
       api.saveConversation(`pasted-${stamp()}`, transcriptText).then(refreshSaved, () => {}); // keep a copy in the list
@@ -311,22 +310,37 @@ export default function Setup({ onCreated, mode = "visits" }: { onCreated: (id: 
           <div className="card">
             <div className="step-n">1</div>
             <h3>Checklist</h3>
-            <select value={checklist} onChange={(e) => setChecklist(e.target.value)} disabled={!!checklistFile}>
-              {pickChecklists(samples?.checklists ?? []).map((c) => <option key={c} value={c}>{fileLabel(c)}</option>)}
-              {!samples?.checklists.length && <option value="">No checklists in data/ yet</option>}
+            <select value={checklist} onChange={(e) => setChecklist(e.target.value)}>
+              {(["reonic", "test", "mine"] as const).map((src) => {
+                const group = lists.filter((l) => l.source === src);
+                return group.length ? (
+                  <optgroup key={src} label={src === "mine" ? "My uploaded checklists" : src === "reonic" ? "Reonic" : "Test"}>
+                    {group.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null;
+              })}
+              {!lists.length && <option value="">Loading checklists…</option>}
             </select>
-            {checklistFile ? (
-              <div className="file-chosen">
-                <span>✓ {checklistFile.name}</span>
-                <button className="link" onClick={() => setChecklistFile(null)} aria-label="Remove uploaded checklist">
-                  ✕ Remove
-                </button>
+            {lists.find((l) => l.id === checklist) && (
+              <div className="muted sm cl-facts">
+                {SOURCE_LABEL[lists.find((l) => l.id === checklist)!.source]} · {checklistFacts(lists.find((l) => l.id === checklist)!)}
               </div>
-            ) : (
-              <label className="file-link">
-                Upload a checklist
-                <input hidden type="file" accept=".json" onChange={(e) => (setChecklistFile(e.target.files?.[0] ?? null), (e.target.value = ""))} />
-              </label>
+            )}
+            <button className="file-link link" onClick={() => setLibOpenCl(true)}>
+              📚 Checklist library · upload your own
+            </button>
+            {libOpenCl && (
+              <ChecklistLibrary
+                lists={lists}
+                selected={checklist}
+                onClose={() => setLibOpenCl(false)}
+                onPick={setChecklist}
+                onChanged={(l, sel) => (setLists(l), sel && setChecklist(sel))}
+              />
             )}
           </div>
 

@@ -78,6 +78,7 @@ These surface later, as a **second visit** or a surprise on **installation day**
 - **Ask by voice.** ClearRoof reads the open questions aloud one by one (Gradium text-to-speech), the homeowner answers, and the answer is transcribed (Gradium speech-to-text). The answers are added to the conversation and the checklist updates, quoting the spoken words as evidence.
 - **Ready to sign.** Each section shows Reonic's completion rule ("3/4 required answered" or "✓ Ready for your signature"). The AI never signs.
 - **Why this matters.** Critical findings come with the rule behind them and sources (via Tavily), e.g. *"PV mounting on asbestos cement roofs is not permitted under TRGS 519."*
+- **Checklist library.** All checklists in one place (Reonic's example, our short test checklist, and your uploads), each with a preview of its sections and questions. Upload a checklist once (Reonic's format or a simple list of items); it is checked, saved to your library and offered in the dropdown on every new visit.
 - **My visits.** Sign in with Google; each consultant sees their own visits, named by customer or address, with progress at a glance.
 - **Planner report.** One printable page per visit (save as PDF): critical findings with "why it matters", open questions, every answer with its evidence and section status, and the photos.
 - **Final review and approval.** In the report, "Review & correct" lets the consultant or planner fix any answer right in the report (instant, no AI call). Both then approve with their name; the report is marked **Final** only when both approvals match the current checklist. Any later change cancels the approval.
@@ -401,6 +402,10 @@ All endpoints are JSON unless noted. When sign-in is on, every endpoint except `
 | `GET` | `/api/visits/:id/photos/:file` | A photo of the visit |
 | `POST` | `/api/visits/:id/photos` | Add photos; only new ones are analysed |
 | `PATCH` | `/api/visits/:id/items/:itemId` | Correct an item: `{ value }`, or `{ clear: true }` to undo. Instant re-validation |
+| `GET` | `/api/checklists` | Checklist library: the app's checklists (duplicates listed once) and your uploaded ones, with question, photo-slot and section counts |
+| `GET` | `/api/checklists/preview?id=` | Sections and questions of one checklist (`sample:<path>` or `mine:<file>`) |
+| `POST` | `/api/checklists` | Upload a checklist into your library: `{ name, text }` (the JSON file's text). Rejected when it has no questions |
+| `DELETE` | `/api/checklists/:file` | Remove one of your uploaded checklists. A new visit uses one with `checklist=mine:<file>` |
 | `POST` | `/api/visits/:id/approve` | Final review: `{ role: "consultant" \| "planner", name }` approves the report as it is now (stored with a fingerprint of the checklist) |
 | `DELETE` | `/api/visits/:id/approve/:role` | Withdraw an approval. `GET /api/visits/:id` returns `approvals` with `valid: false` once the checklist changed |
 | `POST` | `/api/visits/:id/email` | Email as a source: `{ text }` (pasted text or a raw `.eml`). Headers, quoted-printable/base64 parts, quoted replies and signatures are handled; the paragraphs join the conversation as "Email from …", then the pipeline re-runs |
@@ -442,6 +447,7 @@ server/
   checklist.ts          Reonic checklist format (exact) + generic loader, show/hide conditions
   transcript.ts         Transcript loader (JSON or text) + quote grounding
   conversations.ts      Saved conversations (recordings, uploads, pasted text)
+  checklists.ts         Checklist library: uploaded checklists per person, previews
   gemini.ts             Gemini client: JSON calls, retries, timeout, concurrency pool
   voice.ts              Gradium speech-to-text and text-to-speech
   email.ts              Emails as a source: .eml/plain-text parsing, quoted replies and signatures removed
@@ -469,6 +475,7 @@ web/src/
   houseFacts.ts         What both house views draw from (asbestos, old meter, tank, …)
   FollowUp.tsx          "Fill the gaps": what to ask, photograph or confirm, and the homeowner email
   MoreSources.tsx       "Add email" and "Live check" dialogs
+  ChecklistLibrary.tsx  Checklist library: preview, pick, upload, delete
   PhotoLibrary.tsx      Ready-made photo library and the "Add photo" menu
   VoiceInterview.tsx    Voice interview: asks the open questions aloud, records and transcribes answers
   sectionNames.ts       Short section names; houseRoutes.ts, RouteLegend.tsx: install routes on the house

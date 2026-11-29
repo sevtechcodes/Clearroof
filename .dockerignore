@@ -2,6 +2,7 @@ node_modules
 dist
 runs
 conversations
+checklists
 .env
 .env.*
 !.env.example

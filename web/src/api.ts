@@ -116,6 +116,16 @@ export interface VisitSummary {
   critical: number;
 }
 
+export interface ChecklistEntry {
+  id: string;
+  name: string;
+  source: "reonic" | "test" | "mine";
+  questions: number;
+  photoSlots: number;
+  sections: number;
+  blocks: string[];
+  createdAt?: string;
+}
 export interface LiveSuggestion {
   itemId: string;
   label: string;
@@ -163,6 +173,14 @@ export const api = {
   deleteConversation: (name: string) => fetch(`/api/conversations/${encodeURIComponent(name)}`, { method: "DELETE" }).then((r) => j(r)),
   features: () => fetch("/api/features").then((r) => j<{ voice: boolean; research: boolean; model: string }>(r)),
   rerun: (id: string) => fetch(`/api/visits/${id}/rerun`, { method: "POST" }).then((r) => j(r)),
+  checklists: () => fetch("/api/checklists").then((r) => j<ChecklistEntry[]>(r)),
+  checklistPreview: (id: string) =>
+    fetch(`/api/checklists/preview?id=${encodeURIComponent(id)}`).then((r) =>
+      j<Omit<ChecklistEntry, "sections"> & { sections: { block: string; segment: string; items: { label: string; type: string }[] }[] }>(r),
+    ),
+  uploadChecklist: (name: string, text: string) =>
+    fetch("/api/checklists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text }) }).then((r) => j<ChecklistEntry>(r)),
+  deleteChecklist: (file: string) => fetch(`/api/checklists/${encodeURIComponent(file)}`, { method: "DELETE" }).then((r) => j(r)),
   approve: (id: string, role: Approval["role"], name: string) =>
     fetch(`/api/visits/${id}/approve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role, name }) }).then((r) =>
       j<{ approvals: Approval[] }>(r),
