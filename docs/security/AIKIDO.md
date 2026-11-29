@@ -125,4 +125,22 @@ We tested against the running server after the fix:
 
 ## Final scan result
 
-> ⏳ *To be added on Sunday 29 Nov 2026: the screenshot of the final Aikido scan of the latest commit, showing the repository name and the remaining findings.*
+### Scan of Sun 29 Nov 2026, 12:16 (before the last fixes)
+
+Aikido workspace `sevtechcodes`, repository **Clearroof**, branch `main`: **3 open issues, 4 issues solved**.
+
+| Finding | Severity | Status |
+|---|---|---|
+| Using `dangerouslySetInnerHTML` in React, `Drawing.tsx` | High | ✅ Fixed in c3e9bea (12:22): F13 drawings are parsed and cleaned, then inserted as SVG nodes |
+| GitHub Action `actions/checkout` persists Git credentials, `ci.yml` | Low | ✅ Fixed in c3e9bea: `persist-credentials: false` |
+| `raw-body` 3.0.2: attacker can trigger DoS | Low | ⚠️ Open: transitive dependency of Express 5 (`express` → `body-parser` → `raw-body`). The JSON body limit (1 MB) and the rate limits reduce the risk |
+
+<p>
+  <img src="aikido-scan-1216-overview.jpg" alt="Aikido repository detail for Clearroof: 3 issues, 4 issues solved, first issue dangerouslySetInnerHTML in Drawing.tsx" width="260">
+  <img src="aikido-scan-1216-issues.jpg" alt="Aikido issues: Drawing.tsx High, raw-body DoS Low, GitHub Action checkout persist credentials" width="260">
+  <img src="aikido-scan-1216-end.jpg" alt="Aikido issues list end: ci.yml checkout finding Low, no more issues to show" width="260">
+</p>
+
+### Final scan of the latest commit
+
+> ⏳ *To be added: screenshot of Aikido's re-scan after c3e9bea, showing the repository name and the remaining findings.*
