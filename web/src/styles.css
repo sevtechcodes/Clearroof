@@ -102,7 +102,8 @@ select:focus, textarea:focus { outline: 2px solid var(--brand-soft); border-colo
 .thumb img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
 .thumb span { display: block; font-size: 11px; padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 .thumb.on { border-color: var(--brand-2); background: var(--brand-soft); }
-.actions { display: flex; justify-content: center; margin-top: 28px; }
+.actions { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 28px; }
+.actions-hint { font-size: 13px; text-align: center; }
 
 /* ---------- run progress ---------- */
 .run { max-width: 1100px; margin: 20px auto; }

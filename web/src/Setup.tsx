@@ -204,6 +204,8 @@ export default function Setup({ onCreated, mode = "home", onNew, onVisits }: { o
 
   const photoCount = picked.size + uploads.length;
   const hasConversation = !!(conv || transcriptText.trim());
+  const hasChecklist = !!(checklist || checklistFile);
+  const ready = hasChecklist && (photoCount > 0 || hasConversation);
   const selectedSaved = conv.startsWith("saved:") ? saved.find((c) => c.name === conv.slice(6)) : undefined;
   const srcIcon = (c: SavedConversation) => (c.source === "recording" ? "🎙" : c.source === "upload" ? "🎬" : "📝");
 
@@ -247,7 +249,7 @@ export default function Setup({ onCreated, mode = "home", onNew, onVisits }: { o
           <div className="home-step">
             <span className="hs-n">3</span>
             <h3>📷 Add photos and start</h3>
-            <p>Take photos with the camera or upload them, in any order: ClearRoof sorts them into the right places. Then press "Fill checklist" and review the result.</p>
+            <p>Take photos with the camera or upload them, in any order: ClearRoof sorts them into the right places. Then press "Run checklist" and review the result.</p>
           </div>
         </div>
         <div className="home-steps-cta">
@@ -514,9 +516,17 @@ export default function Setup({ onCreated, mode = "home", onNew, onVisits }: { o
         )}
 
         <div className="actions">
-          <button className="btn primary lg" disabled={!!busy || (!checklist && !checklistFile) || (!photoCount && !hasConversation)} onClick={submit}>
-            {busy === "custom" ? "Starting…" : `Fill checklist · ${photoCount} photo${photoCount === 1 ? "" : "s"}${hasConversation ? " + conversation" : ""}`}
+          <button className="btn primary lg" disabled={!!busy || !ready} onClick={submit}>
+            {busy === "custom" ? "Running checklist…" : "✓ Run checklist"}
           </button>
+          <span className={"actions-hint" + (ready ? "" : " muted")}>
+            {!hasChecklist
+              ? "Choose a checklist first"
+              : !photoCount && !hasConversation
+                ? "Add a conversation or photos to run the checklist"
+                : [hasConversation && "conversation", photoCount && `${photoCount} photo${photoCount === 1 ? "" : "s"}`].filter(Boolean).join(" + ") +
+                  " → filled checklist with proof for every answer"}
+          </span>
         </div>
       </section>
       )}
