@@ -258,11 +258,12 @@
 <!-- 9 · Partners & security -->
 <section class="slide">
   <div class="kicker">Partner technologies · security</div>
-  <h2>Built on four partners, scanned from day one.</h2>
-  <div class="grid g4" style="margin-bottom:26px">
+  <h2>Built on five partners, scanned from day one.</h2>
+  <div class="grid" style="margin-bottom:26px;grid-template-columns:repeat(5,minmax(0,1fr))">
     <div class="card"><span class="pill p-brand">Gemini</span><p style="margin-top:12px">Photo triage, conversation extraction and cross-checking. Also generated our test photos.</p></div>
     <div class="card"><span class="pill p-info">Gradium</span><p style="margin-top:12px">🎙 Voice both ways: a live check while you talk, open questions read aloud, answers and voice notes transcribed.</p></div>
     <div class="card"><span class="pill p-warn">Tavily</span><p style="margin-top:12px">"Why this matters": TRGS 519, VDE-AR-N 4100, heat pump noise rules, with sources.</p></div>
+    <div class="card"><span class="pill p-brand">F13</span><p style="margin-top:12px">✏️ Technical drawing of every photo, walls and roof as clear glass, sliding against the real photo.</p></div>
     <div class="card"><span class="pill p-ok">Aikido</span><p style="margin-top:12px">Security scanning of the repository. Every finding documented and fixed in code.</p></div>
   </div>
   <div class="card">
@@ -270,7 +271,7 @@
     <p class="muted" style="font-size:17px;margin-top:6px">Strict CSP and security headers · rate limits on paid AI calls · path traversal and prototype pollution protection · image-only uploads · secrets only in .env, none in git history · <code>npm audit</code>: 0 vulnerabilities</p>
   </div>
   <div class="footer"><span>ClearRoof</span><span>9</span></div>
-  <aside>Gemini is the core of the pipeline. Gradium gives ClearRoof a voice in both directions: a live check that listens while the consultant talks, and a voice interview that asks the open questions aloud and transcribes the answers. Tavily powers the "why this matters" explanations, and Aikido scanned the repo from the start. We fixed every finding in code, because this app handles customer photos and conversations.</aside>
+  <aside>Gemini is the core of the pipeline. Gradium gives ClearRoof a voice in both directions: a live check that listens while the consultant talks, and a voice interview that asks the open questions aloud and transcribes the answers. Tavily powers the "why this matters" explanations, F13 turns every photo into a see-through technical drawing, and Aikido scanned the repo from the start. We fixed every finding in code, because this app handles customer photos and conversations.</aside>
 </section>
 
 <!-- 10 · Next -->

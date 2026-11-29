@@ -68,7 +68,7 @@ These surface later, as a **second visit** or a surprise on **installation day**
 **Key features**
 
 - **The house as the map.** A 3D model of the home (with a matching 2D front view) and six zones: customer wishes, roof, building & access, meter & grid, heating & hot water, heat pump spot. Zones glow by status, photos fly into their zone while Gemini reads them, and a click opens the **zone panel**: that zone's questions, photos and findings, editable in place, like Reonic's room-by-room capture.
-- **Evidence everywhere.** Every answer links to its source. A photo opens with what the AI saw (and an F13 vector drawing of it). A quote jumps to the conversation, where the exact words are highlighted.
+- **Evidence everywhere.** Every answer links to its source. A photo opens with what the AI saw and its **F13 technical drawing**: walls and roof drawn as clear glass with dark outlines, so you see what is inside. A *Technical drawing (F13) ↔ Real photo* slider moves back and forth on its own until you drag it. A quote jumps to the conversation, where the exact words are highlighted.
 - **Photos from another house are caught.** The outside photos (roof, front, garden, heat pump spot) are compared side by side in one Gemini vision call. A photo is reported only when the model is confident and names visible differences (floors, roof covering and colour, facade, windows, garage, house number), e.g. *"Photo 4 may show a different house than Photo 1: anthracite tiles and an attached garage instead of a grey corrugated roof without garage (house number 8 vs 12)."* It even caught that some of our own AI-generated test photos do not show the same house.
 - **Conflicts side by side.** "📷 Photos show" next to "💬 Homeowner said". One click on the right option resolves it.
 - **Human in the loop.** Answer options are clickable chips. A correction is applied **instantly** (no AI call) and never changes other answers. Changed items flash, and a message summarises what changed.
@@ -83,6 +83,7 @@ These surface later, as a **second visit** or a surprise on **installation day**
 - **Planner report.** The main "Share" action on the review screen shows its state (**Draft**, **1 of 2 approved**, **✓ Final**). The report itself is one styled, printable document (save as PDF, colours included): a header with the % answered, stat tiles, numbered critical findings with "why it matters", what is still open (homeowner questions, photos, on-site checks), every answer with its evidence and status, and the photos.
 - **Final review and approval.** In the report, "Review & correct" lets the consultant or planner fix any answer right in the report (instant, no AI call). Both then approve with their name; the report is marked **Final** only when both approvals match the current checklist. Any later change cancels the approval.
 - **Export for Reonic (JSON)** with Reonic's item and option ids, evidence and findings, ready to import.
+- **Works on a phone.** Sign-in page, review screen, photo viewer, house legend, demo cards and the report fit a phone screen, for use on site.
 - **Clear flow on the review screen:** *1 · Complete* (Fill the gaps, Add photo from the device or the ready photo library, Voice note, Live check, Add email) → *2 · Share* (Planner report, Export for Reonic). The checklist updates automatically after every change.
 
 ## Technology at a glance
@@ -105,7 +106,7 @@ These surface later, as a **second visit** or a surprise on **installation day**
 | **Speech-to-text** | Gradium | Voice notes, recordings, live check, voice interview answers |
 | **Text-to-speech** | Gradium | The voice interview reads open questions aloud |
 | **Web search** | Tavily | "Why this matters": the rule behind a critical finding, with sources |
-| **Technical drawings** | F13 | Vector drawing of a photo (photo ⇆ drawing view) |
+| **Technical drawings** | F13 | Vector drawing of each photo, shown as a glass-style see-through view in a sliding *Technical drawing ↔ Real photo* comparison; drawn in the background after the photos are read |
 | **Audio in the browser** | MediaRecorder + Web Audio API | Recording and conversion to 24 kHz mono WAV |
 | **Email parsing** | Own parser (`server/email.ts`) | `.eml`/text: headers, quoted-printable, quoted replies and signatures |
 | **Sending email** | The user's own email app (`mailto:`) | "Send email" opens it with everything filled in; no mail server needed |
@@ -124,11 +125,12 @@ Details on each library and API: [Frameworks, libraries and services](#framework
 
 | | |
 |---|---|
-| **Sign in** with Google: a checklist fills itself while you look ![Sign-in](docs/images/signin.png) | **Home:** what ClearRoof does and how to start in 3 steps ![Home](docs/images/home.png) |
+| **Sign in** with Google: *technical drawing (F13) ↔ real photo* slides while a checklist fills itself ![Sign-in](docs/images/signin.png) | **Home:** what ClearRoof does and how to start in 3 steps ![Home](docs/images/home.png) |
 | **All visits:** my visits and demo visits ![All visits](docs/images/start.png) | **Planner report:** styled, printable, Draft until approved ![Planner report](docs/images/report.png) |
 | **New visit:** checklist, conversation, photos ![New visit](docs/images/new-visit.png) | **Filling the checklist:** 5 steps, photos land in their zone ![Progress](docs/images/progress.png) |
 | **Review in 3D:** what is still open, real photos on each zone, *1 · Complete → 2 · Share* ![Review 3D](docs/images/review-3d.png) | **The same house in 2D**, for browsers without 3D ![Review 2D](docs/images/review-2d.png) |
 | **Zone panel:** a conflict between photo and homeowner, in the meter cabinet ![Zone panel](docs/images/zone-panel.png) | **Fill the gaps:** photos to take, answers to confirm, the email to the homeowner ![Fill the gaps](docs/images/fill-the-gaps.png) |
+| **Technical drawing (F13) ↔ Real photo:** the meter cabinet as a see-through drawing, sliding against the photo ![Technical drawing](docs/images/drawing.png) | |
 | **Live check:** what was said, and the checklist answers heard, each with its exact words ![Live check](docs/images/live-check.png) | **Final review** in the planner report: consultant and planner approve ![Final review](docs/images/final-review.png) |
 
 ## Demo walkthrough
@@ -262,7 +264,7 @@ We also ran photo triage on all **48 example photos Reonic provided** (`scripts/
 | **Google DeepMind Gemini** | The core of the pipeline: photo triage (vision), conversation extraction and cross-checking. A Gemini image model also generated the test photos. | [`server/gemini.ts`](server/gemini.ts), [`server/pipeline/`](server/pipeline/) |
 | **Gradium** | 🎙 Voice in both directions. **Speech-to-text** (`POST /api/speech/asr`): voice notes and recordings are converted in the browser to 24 kHz mono WAV, transcribed and added to the conversation. **Live check:** while the consultant talks, 5-second recordings are transcribed and checked against the checklist, showing answers with their exact words as they are said. **Text-to-speech** (`POST /api/speech/tts`): in the **voice interview**, ClearRoof reads each open question aloud; the spoken answer is transcribed and added as *"Homeowner (voice answer)"*, and the checklist updates. | [`server/voice.ts`](server/voice.ts), [`server/briefing.ts`](server/briefing.ts), [`web/src/VoiceNote.tsx`](web/src/VoiceNote.tsx), [`web/src/VoiceInterview.tsx`](web/src/VoiceInterview.tsx) |
 | **Tavily** | 🔎 **Why this matters.** Looks up the regulation or guidance behind critical flags (e.g. TRGS 519 for asbestos, VDE-AR-N 4100 for meter cabinets, noise rules for heat pumps) and shows a short answer with sources. | [`server/pipeline/research.ts`](server/pipeline/research.ts) |
-| **F13** | ✏️ **Technical drawings.** F13's model turns a site photo into a clean vector drawing (photo ⇆ drawing view, with labels and risky parts named), so a planner sees the meter cabinet or heating room as a sketch. | [`server/f13.ts`](server/f13.ts), [`web/src/Drawing.tsx`](web/src/Drawing.tsx) |
+| **F13** | ✏️ **Technical drawings.** F13's model turns a site photo into a clean vector drawing, with labels and risky parts named, so a planner sees the meter cabinet or heating room as a sketch. Walls and roof are styled as clear glass; a self-sliding *Technical drawing (F13) ↔ Real photo* comparison is in the photo viewer and on the sign-in page. Drawings are made in the background as soon as the photos are read (~15–20 s each at F13), so they are usually ready when opened. | [`server/f13.ts`](server/f13.ts), [`web/src/Drawing.tsx`](web/src/Drawing.tsx) |
 | **Aikido** | 🛡 **Security scanning** of this repository. Every finding is documented and fixed in code. | [`docs/security/AIKIDO.md`](docs/security/AIKIDO.md) |
 
 ## Gemini model documentation
@@ -480,7 +482,8 @@ web/src/
   PhotoLibrary.tsx      Ready-made photo library and the "Add photo" menu
   VoiceInterview.tsx    Voice interview: asks the open questions aloud, records and transcribes answers
   sectionNames.ts       Short section names; houseRoutes.ts, RouteLegend.tsx: install routes on the house
-  Drawing.tsx           F13 drawing viewer (photo / compare / drawing)
+  Drawing.tsx           F13 drawing viewer (photo / compare / drawing), glass styling, auto-sliding comparison
+web/public/demo/        Sign-in page example: a test-visit photo and its technical drawing
   VoiceNote.tsx, Camera.tsx   Recording and in-app camera
   SafeView.tsx, resize.ts     WebGL fallback, photo shrinking before upload
 .github/workflows/      CI: type check, dependency audit, production and container build
@@ -530,6 +533,7 @@ Full report, including each Aikido finding, the fix and how we verified it: **[d
 - **LLM variance.** Borderline items can change between `conflict` and `to check` from run to run.
 - **Live check** works in 5-second pieces (Gradium REST), so answers appear a few seconds after they are said; true streaming (Gradium's WebSocket API) is the next step.
 - **Emails** are read as text: attachments (e.g. photos in a reply) are not imported yet; add those photos with "Add photo".
+- **F13 drawings** take about 15–20 seconds each (F13 generates the vector drawing); they are made in the background, but a photo opened right after upload may still show "drawing…".
 - **Rate limits are per IP address**, not per person. Everyone on a shared Wi-Fi shares one limit.
 - **Synthetic test photos.** Our test photos are AI-generated, so photos within one case are not always fully consistent. Reonic's example photos and transcripts are not from the same houses, so combining them produces conflicts that would not occur on a real visit.
 - **Sign-in** is "Sign in with Google" with per-person visits. Any Google account can sign in unless `ALLOWED_EMAILS` is set; a production version would add installer organisations and roles.
