@@ -32,7 +32,7 @@ Before recording: sign in on the live site, **run the asbestos demo visit once**
 
 | Time | Show | Say |
 |---|---|---|
-| 0:00 | All visits | "Hi, I'm Sevim. This is ClearRoof, built for Reonic. After a home visit, solar installers fill out a long checklist by hand, and important things get missed. Then someone has to go back." |
+| 0:00 | Home | "Hi, I'm Sevim. This is ClearRoof, built for Reonic. After a home visit, solar installers fill out a long checklist by hand, and important things get missed. Then someone has to go back." |
 | 0:15 | Start a demo visit; photos fly into the house | "You give ClearRoof the photos and the conversation from the visit. Gemini looks at every photo and reads the conversation." |
 | 0:30 | The visit you ran before: review screen | "Under a minute later the checklist is filled. It found an asbestos roof, with the rule behind it, found by Tavily." |
 | 0:45 | Meter zone: the conflict | "The homeowner said the meter cabinet is fine, but the photo shows an old one with screw-in fuses. Both sides are shown, and every answer shows where it came from." |
