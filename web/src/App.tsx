@@ -3,6 +3,7 @@ import Setup from "./Setup";
 import VisitView from "./VisitView";
 import Login from "./Login";
 import Report from "./Report";
+import Logo from "./Logo";
 
 type Me = { authenticated: boolean; required: boolean; clientId?: string; email?: string; name?: string };
 
@@ -66,7 +67,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <button className="brand" onClick={goHome}>
-          <span className="logo">◆</span> ClearRoof
+          <Logo className="logo" size={28} /> ClearRoof
         </button>
         <span className="tagline">One visit is enough. · Site Visit Copilot for Reonic</span>
         {me && !locked && (

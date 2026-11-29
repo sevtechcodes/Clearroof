@@ -1,6 +1,7 @@
 import "./Login.css";
 import { ReactElement, useEffect, useRef, useState } from "react";
 import HouseMap from "./HouseMap";
+import Logo from "./Logo";
 
 /** Minimal typing for Google Identity Services (https://accounts.google.com/gsi/client). */
 type GoogleId = {
@@ -98,7 +99,7 @@ export default function Login({ onDone, clientId }: { onDone: () => void; client
       {/* ---------- story ---------- */}
       <section className="auth-story">
         <div className="auth-brand">
-          <span className="auth-logo">◆</span>
+          <Logo className="auth-logo" size={30} />
           <span>ClearRoof</span>
           <span className="auth-pill">Site Visit Copilot</span>
         </div>
