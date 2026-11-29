@@ -18,7 +18,7 @@ import { speak, transcribe } from "./voice.js";
 import { askText, briefing } from "./briefing.js";
 import { parseEmail } from "./email.js";
 import { dropLiveSession, LIVE_SPEAKER, liveAppend, liveCheck, liveSession, liveState, validSession } from "./live.js";
-import { cachedDrawing, f13Enabled, queueDrawing } from "./f13.js";
+import { cachedDrawing, f13Enabled, queueAllDrawings, queueDrawing } from "./f13.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -269,6 +269,9 @@ const approvalState = (v: Visit) => {
 app.get("/api/visits/:id", async (req, res) => {
   const v = await getVisit(visitId(req.params.id));
   if (!v) return res.status(404).json({ error: "Not found" });
+  // Visits analysed before F13 was set up have no drawings yet: draw them in the background now,
+  // so a photo's drawing is usually ready by the time someone opens it.
+  if (f13Enabled() && v.result && v.status !== "running" && v.photos.some((p) => !v.drawings?.[p.file])) void queueAllDrawings(v);
   const { approvals: _a, ...rest } = v;
   res.json({ ...rest, approvals: approvalState(v), photos: v.photos.map(({ file, mimeType }) => ({ file, mimeType })) });
 });
