@@ -25,21 +25,22 @@
 
 1. [The problem](#the-problem)
 2. [What ClearRoof does](#what-clearroof-does)
-3. [Screenshots](#screenshots)
-4. [Demo walkthrough](#demo-walkthrough)
-5. [How it works](#how-it-works)
-6. [Technical depth](#technical-depth)
-7. [Testing](#testing)
-8. [Partner technologies](#partner-technologies)
-9. [Gemini model documentation](#gemini-model-documentation)
-10. [Frameworks, libraries and services](#frameworks-libraries-and-services)
-11. [Setup](#setup)
-12. [API reference](#api-reference)
-13. [Project structure](#project-structure)
-14. [Deployment](#deployment)
-15. [Security](#security)
-16. [Known limitations](#known-limitations)
-17. [Data and licensing](#data-and-licensing)
+3. [Technology at a glance](#technology-at-a-glance)
+4. [Screenshots](#screenshots)
+5. [Demo walkthrough](#demo-walkthrough)
+6. [How it works](#how-it-works)
+7. [Technical depth](#technical-depth)
+8. [Testing](#testing)
+9. [Partner technologies](#partner-technologies)
+10. [Gemini model documentation](#gemini-model-documentation)
+11. [Frameworks, libraries and services](#frameworks-libraries-and-services)
+12. [Setup](#setup)
+13. [API reference](#api-reference)
+14. [Project structure](#project-structure)
+15. [Deployment](#deployment)
+16. [Security](#security)
+17. [Known limitations](#known-limitations)
+18. [Data and licensing](#data-and-licensing)
 
 ---
 
@@ -79,15 +80,53 @@ These surface later, as a **second visit** or a surprise on **installation day**
 - **My visits.** Sign in with Google; each consultant sees their own visits, named by customer or address, with progress at a glance.
 - **Planner report.** One printable page per visit (save as PDF): critical findings with "why it matters", open questions, every answer with its evidence and section status, and the photos.
 - **Final review and approval.** In the report, "Review & correct" lets the consultant or planner fix any answer right in the report (instant, no AI call). Both then approve with their name; the report is marked **Final** only when both approvals match the current checklist. Any later change cancels the approval.
-- **Export for the planner** as JSON with Reonic's item and option ids, evidence and findings.
+- **Export for Reonic (JSON)** with Reonic's item and option ids, evidence and findings, ready to import.
+- **Clear flow on the review screen:** *1 · Complete* (Fill the gaps, Add photo from the device or the ready photo library, Voice note, Live check, Add email) → *2 · Share* (Planner report, Export for Reonic). The checklist updates automatically after every change.
+
+## Technology at a glance
+
+| Purpose | Technology | Notes |
+|---|---|---|
+| **Language** | TypeScript (strict) | Server and web app |
+| **Runtime** | Node.js 22, `tsx` | Runs the TypeScript server directly, also in production |
+| **Backend framework** | Express 5 | REST API, also serves the built web app |
+| **Frontend framework** | React 19 | Single-page app |
+| **Build tool / dev server** | Vite | Dev server with hot reload, production build |
+| **Styling** | Plain CSS with design tokens | No CSS framework; Inter font (Google Fonts) |
+| **3D graphics** | Three.js | The 3D house: zones, real photos, install routes, X-ray |
+| **2D graphics** | Hand-drawn SVG | The 2D house, also the fallback without 3D |
+| **Authentication** | Google Sign-In (Google Identity Services) + `google-auth-library` | ID token verified on the server, HMAC-signed httpOnly session cookie, visits private per person |
+| **Database / storage** | No database: one JSON file per visit + Google Cloud Storage | Files in `runs/` locally, mirrored to a private Cloud Storage bucket in production |
+| **AI: vision and reasoning** | Google Gemini (`gemini-4-hydrogen`, `@google/genai` SDK) | Reads every photo, extracts answers with verbatim quotes (conversation, emails, live speech), cross-checks photo vs. homeowner |
+| **AI: test data** | Gemini image model (`gemini-3.1-flash-image`) | Generated the fictional photos for our test visits |
+| **Validation (no AI)** | Plain TypeScript | Quotes must exist, answers must be valid options, Reonic's show/hide conditions and required items, domain rules |
+| **Speech-to-text** | Gradium | Voice notes, recordings, live check, voice interview answers |
+| **Text-to-speech** | Gradium | The voice interview reads open questions aloud |
+| **Web search** | Tavily | "Why this matters": the rule behind a critical finding, with sources |
+| **Technical drawings** | F13 | Vector drawing of a photo (photo ⇆ drawing view) |
+| **Audio in the browser** | MediaRecorder + Web Audio API | Recording and conversion to 24 kHz mono WAV |
+| **Email parsing** | Own parser (`server/email.ts`) | `.eml`/text: headers, quoted-printable, quoted replies and signatures |
+| **Sending email** | The user's own email app (`mailto:`) | "Send email" opens it with everything filled in; no mail server needed |
+| **File uploads** | `multer` | In memory, size and count limits |
+| **Security** | `helmet` (CSP, headers), `express-rate-limit`, path and input validation | Scanned with **Aikido** (code, dependencies, secrets) |
+| **Configuration** | `dotenv` locally, environment variables + **Google Secret Manager** in production | Keys never in git |
+| **Hosting** | Google Cloud Run (Frankfurt) | One container: API + web app |
+| **Container and build** | Docker, Google Cloud Build, Artifact Registry | Built from the committed code (`git archive`) |
+| **CI** | GitHub Actions | Type check, dependency audit, production and container build on every push |
+| **Testing** | Own evaluation (`npm run eval`, `server/eval.ts`) | Scores the pipeline against answers written before running |
+| **Docs tooling** | Headless Chrome | README screenshots and the PDF pitch deck |
+
+Details on each library and API: [Frameworks, libraries and services](#frameworks-libraries-and-services).
 
 ## Screenshots
 
 | | |
 |---|---|
-| **Sign in** with Google, visits private per person ![Sign-in](docs/images/signin.png) | **Start:** my visits, demo visits, new visit ![Start screen](docs/images/start.png) |
-| **Filling the checklist:** 5 steps, photos land in their zone ![Progress](docs/images/progress.png) | **Zone panel:** a conflict between photo and homeowner, in the meter cabinet ![Zone panel](docs/images/zone-panel.png) |
-| **Review in 3D:** zones, findings, readiness ![Review 3D](docs/images/review-3d.png) | **The same house in 2D**, for browsers without 3D ![Review 2D](docs/images/review-2d.png) |
+| **Sign in** with Google, visits private per person ![Sign-in](docs/images/signin.png) | **All visits:** my visits and demo visits ![All visits](docs/images/start.png) |
+| **New visit:** checklist, conversation, photos ![New visit](docs/images/new-visit.png) | **Filling the checklist:** 5 steps, photos land in their zone ![Progress](docs/images/progress.png) |
+| **Review in 3D:** what is still open, real photos on each zone, *1 · Complete → 2 · Share* ![Review 3D](docs/images/review-3d.png) | **The same house in 2D**, for browsers without 3D ![Review 2D](docs/images/review-2d.png) |
+| **Zone panel:** a conflict between photo and homeowner, in the meter cabinet ![Zone panel](docs/images/zone-panel.png) | **Fill the gaps:** photos to take, answers to confirm, the email to the homeowner ![Fill the gaps](docs/images/fill-the-gaps.png) |
+| **Live check:** what was said, and the checklist answers heard, each with its exact words ![Live check](docs/images/live-check.png) | **Final review** in the planner report: consultant and planner approve ![Final review](docs/images/final-review.png) |
 
 ## Demo walkthrough
 
@@ -101,7 +140,7 @@ The five-minute demo Reonic asked for, step by step:
    - the **hot water conflict**: the homeowner says "a small heater under the sink", the photo shows a tank
    - the **missing house connection box photo**, and a **blurry photo with a finger** in it
 
-   Click a zone of the house to open its panel, click the right answer, and the checklist updates instantly. Record a **voice note**; Gradium transcribes it and the checklist updates again. Open **"Fill the gaps"** and press **🎙 Ask by voice**: ClearRoof asks each open question aloud and fills in the answers. Sections switch to **"Ready for your signature"** once their required questions are answered, and **📄 Planner report** gives the planner one printable document.
+   Click a zone of the house to open its panel, click the right answer, and the checklist updates instantly. Use **🎙 Live check** and say *"they definitely want smart energy management"*: the answer appears with your exact words, and "Add to the visit" fills it. Paste the homeowner's reply with **✉ Add email**, or open **"Fill the gaps"** and press **🎙 Ask by voice**: ClearRoof asks each open question aloud. Sections switch to **"Ready for your signature"** once their required questions are answered. **📄 Planner report** gives the planner one printable document; in **Review & correct** the consultant and planner fix anything left and approve it as **Final**.
 4. **How we know it works.** `npm run eval` scores Reonic's 3 real transcripts (48/48) and our own photo visits, including a control house where ClearRoof must not invent problems. See [Testing](#testing).
 
 ## How it works
@@ -111,8 +150,9 @@ A **pipeline of separate, inspectable steps**, not one big prompt. Each step has
 ```mermaid
 flowchart LR
     P[📷 Photos] --> T1
-    C[💬 Transcript<br/>+ 🎙 voice notes] --> T2
-    V[🎙 Voice note /<br/>voice interview] -->|Gradium STT| C
+    C[💬 Transcript<br/>+ 🎙 voice + ✉ emails] --> T2
+    V[🎙 Voice note · live check ·<br/>voice interview] -->|Gradium STT| C
+    E[✉ Email reply] -->|parsed, quotes kept| C
 
     subgraph parallel [runs in parallel]
       T1["1 · Photo triage<br/>Gemini vision, 1 call per photo<br/>category · slot · quality · facts · risks"]
@@ -217,7 +257,7 @@ We also ran photo triage on all **48 example photos Reonic provided** (`scripts/
 | Partner | Role in ClearRoof | Where |
 |---|---|---|
 | **Google DeepMind Gemini** | The core of the pipeline: photo triage (vision), conversation extraction and cross-checking. A Gemini image model also generated the test photos. | [`server/gemini.ts`](server/gemini.ts), [`server/pipeline/`](server/pipeline/) |
-| **Gradium** | 🎙 Voice in both directions. **Speech-to-text** (`POST /api/speech/asr`): voice notes and recordings are converted in the browser to 24 kHz mono WAV, transcribed and added to the conversation. **Text-to-speech** (`POST /api/speech/tts`): in the **voice interview**, ClearRoof reads each open question aloud; the spoken answer is transcribed and added as *"Homeowner (voice answer)"*, and the checklist updates. | [`server/voice.ts`](server/voice.ts), [`server/briefing.ts`](server/briefing.ts), [`web/src/VoiceNote.tsx`](web/src/VoiceNote.tsx), [`web/src/VoiceInterview.tsx`](web/src/VoiceInterview.tsx) |
+| **Gradium** | 🎙 Voice in both directions. **Speech-to-text** (`POST /api/speech/asr`): voice notes and recordings are converted in the browser to 24 kHz mono WAV, transcribed and added to the conversation. **Live check:** while the consultant talks, 5-second recordings are transcribed and checked against the checklist, showing answers with their exact words as they are said. **Text-to-speech** (`POST /api/speech/tts`): in the **voice interview**, ClearRoof reads each open question aloud; the spoken answer is transcribed and added as *"Homeowner (voice answer)"*, and the checklist updates. | [`server/voice.ts`](server/voice.ts), [`server/briefing.ts`](server/briefing.ts), [`web/src/VoiceNote.tsx`](web/src/VoiceNote.tsx), [`web/src/VoiceInterview.tsx`](web/src/VoiceInterview.tsx) |
 | **Tavily** | 🔎 **Why this matters.** Looks up the regulation or guidance behind critical flags (e.g. TRGS 519 for asbestos, VDE-AR-N 4100 for meter cabinets, noise rules for heat pumps) and shows a short answer with sources. | [`server/pipeline/research.ts`](server/pipeline/research.ts) |
 | **Aikido** | 🛡 **Security scanning** of this repository. Every finding is documented and fixed in code. | [`docs/security/AIKIDO.md`](docs/security/AIKIDO.md) |
 
@@ -275,7 +315,7 @@ All calls go through one wrapper, [`server/gemini.ts`](server/gemini.ts):
 | Service | Endpoint | Used for | Without its key |
 |---|---|---|---|
 | Google Gemini | `@google/genai` SDK, model `gemini-4-hydrogen` | Photo triage, conversation extraction, cross-check; test photo generation | Required |
-| Gradium speech-to-text | `POST https://api.gradium.ai/api/speech/asr` (WAV body, NDJSON response) | Voice notes, recordings, voice interview answers | Voice requests return "Voice is not configured" |
+| Gradium speech-to-text | `POST https://api.gradium.ai/api/speech/asr` (WAV body, NDJSON response) | Voice notes, recordings, live check, voice interview answers | Voice requests return "Voice is not configured" |
 | Gradium text-to-speech | `POST https://api.gradium.ai/api/speech/tts` (`voice_id`, `output_format: wav`) | Voice interview: reads the open questions aloud | Same |
 | Tavily | `POST https://api.tavily.com/search` | "Why this matters": rules and sources for critical findings | Step 5 skipped |
 | F13 | OpenAI-compatible endpoint (`F13_BASE_URL`) | Vector drawings of photos | No drawings |
@@ -314,7 +354,7 @@ docker run --env-file .env -p 8080:8080 clearroof   # http://localhost:8080
 | `GEMINI_MODEL` | | Model for all pipeline steps. `.env.example` sets `gemini-4-hydrogen`, the model we tested; the code falls back to `gemini-4-neon` |
 | `GEMINI_TIMEOUT_MS` | | Per-call timeout (default `90000`) |
 | `TAVILY_API_KEY` | | Enables "Why this matters" |
-| `GRADIUM_API_KEY` | | Enables 🎙 voice notes and the voice interview |
+| `GRADIUM_API_KEY` | | Enables 🎙 voice notes, the live check and the voice interview |
 | `GRADIUM_VOICE_ID` | | Voice for text-to-speech (default: a Gradium English voice) |
 | `F13_API_KEY`, `F13_BASE_URL`, `F13_LANGUAGE` | | Enables F13 vector drawings of photos |
 | `GOOGLE_CLIENT_ID` | for deployment | "Sign in with Google" OAuth client id (public). **Login is on when set**; empty = open dev server |
@@ -371,7 +411,7 @@ All endpoints are JSON unless noted. When sign-in is on, every endpoint except `
 | `POST` | `/api/visits/:id/listen` | Voice interview: WAV answer → `{ text }`. Transcribes only, stores nothing, so the answer can be checked first |
 | `POST` | `/api/visits/:id/interview` | Voice interview: `{ answers: [{ itemId, text }] }` (max 30). Each question and answer is added to the conversation, then the pipeline re-runs. `409` while an update is running |
 | `GET` | `/api/visits/:id/drawings/:file` | F13 vector drawing of a photo (`?retry=1` to redraw, rate limited) |
-| `POST` | `/api/visits/:id/rerun` | Re-run everything from scratch (corrections are kept) |
+| `POST` | `/api/visits/:id/rerun` | Start over: analyse all photos and the conversation again (corrections are kept) |
 | `GET` / `POST` / `DELETE` | `/api/conversations` | Saved conversations (recordings, uploads, pasted text) of the signed-in person |
 | `POST` | `/api/transcribe` | Transcribe a recording or audio file with Gradium |
 
@@ -477,7 +517,8 @@ Full report, including each Aikido finding, the fix and how we verified it: **[d
 
 - **Speed.** A full Reonic visit (78 items, a 30-minute conversation) takes about 55 seconds, because checklist sections are extracted and cross-checked in parallel (it was ~2½ minutes as one call). Corrections afterwards are instant, because they re-validate without calling the AI again.
 - **LLM variance.** Borderline items can change between `conflict` and `to check` from run to run.
-- **Voice** is turn by turn: each answer is transcribed after it is recorded (Gradium REST), not streamed live yet.
+- **Live check** works in 5-second pieces (Gradium REST), so answers appear a few seconds after they are said; true streaming (Gradium's WebSocket API) is the next step.
+- **Emails** are read as text: attachments (e.g. photos in a reply) are not imported yet; add those photos with "Add photo".
 - **Rate limits are per IP address**, not per person. Everyone on a shared Wi-Fi shares one limit.
 - **Synthetic test photos.** Our test photos are AI-generated, so photos within one case are not always fully consistent. Reonic's example photos and transcripts are not from the same houses, so combining them produces conflicts that would not occur on a real visit.
 - **Sign-in** is "Sign in with Google" with per-person visits. Any Google account can sign in unless `ALLOWED_EMAILS` is set; a production version would add installer organisations and roles.
